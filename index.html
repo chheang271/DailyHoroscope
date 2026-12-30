@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>រាសីប្រចាំថ្ងៃ & ការងារ</title>
+  <!-- PWA Meta Tags (iPhone & Desktop Installable) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="រាសី & ការងារ">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3652/3652191.png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Kantumruy Pro', sans-serif; background-color: #f8fafc; color: #1e293b; -webkit-tap-highlight-color: transparent; }
+    .calendar-day { transition: all 0.15s ease; }
+    .calendar-day:hover { background-color: #eef2ff; }
+    .calendar-day.selected { background-color: #4f46e5; color: white; font-weight: 600; box-shadow: 0 4px 10px rgba(79,70,229,0.3); }
+    .calendar-day.today:not(.selected) { border: 2px solid #4f46e5; color: #4f46e5; font-weight: 600; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeSlideUp 0.25s ease-out forwards; }
+    .progress-fill { transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1); width: 0%; }
+
+    .top-nav-btn.active { background-color: #eef2ff; color: #4f46e5; font-weight: 600; }
+    .mobile-nav-btn.active { color: #4f46e5; font-weight: 600; }
+    .mobile-nav-btn.active .nav-indicator { opacity: 1; }
+    .period-tab.active { background-color: #4f46e5; color: white; box-shadow: 0 2px 8px rgba(79,70,229,0.28); }
+    .h-tab.active { background-color: #ffffff; color: #4f46e5; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .stage-pill.active { background-color: #1e293b; color: white; }
+    .view-btn.active { background-color: #ffffff; color: #4f46e5; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    .drag-over { outline: 2px dashed #4f46e5; background-color: #eef2ff !important; }
+    .dragging { opacity: 0.45; transform: scale(0.98); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-20 md:pb-10">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 pointer-events-none items-center md:items-end"></div>
+
+  <!-- PIN Lock Overlay -->
+  <div id="pinOverlay" class="fixed inset-0 bg-slate-900/95 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-6 text-center shadow-2xl animate-fade-up">
+      <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl mx-auto mb-3">🔒</div>
+      <h2 class="font-bold text-slate-800 text-lg mb-1">បញ្ចូលលេខកូដ PIN</h2>
+      <p class="text-xs text-slate-500 mb-4">ការពារឯកជនភាពកំណត់ត្រាការងាររបស់អ្នក</p>
+      <form onsubmit="verifyPin(event)" class="space-y-3">
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="4" required placeholder="••••" class="w-full text-center tracking-[0.6em] text-2xl font-bold py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+        <p id="pinError" class="text-xs text-rose-600 hidden">លេខកូដ PIN មិនត្រឹមត្រូវទេ!</p>
+        <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition">ដោះសោ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+          ✦
+        </div>
+        <div class="truncate">
+          <h1 class="font-bold text-slate-800 text-sm sm:text-base leading-tight truncate">រាសី & ការងារ</h1>
+          <p id="headerProfileText" class="text-[11px] text-slate-500 truncate">កំពុងផ្ទុកព័ត៌មាន...</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl text-xs">
+        <button onclick="switchPage('horoscope')" id="dnav_horoscope" class="top-nav-btn active px-4 py-1.5 rounded-lg text-slate-600 transition">✨ មើលរាសី</button>
+        <button onclick="switchPage('tasks')" id="dnav_tasks" class="top-nav-btn px-4 py-1.5 rounded-lg text-slate-600 transition flex items-center gap-1.5">
+          <span>📋 ការងារ</span>
+          <span id="desktopTaskBadge" class="hidden bg-rose-500 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchPage('calendar')" id="dnav_calendar" class="top-nav-btn px-4 py-1.5 rounded-lg text-slate-600 transition">📅 ប្រតិទិន</button>
+      </nav>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnLock" onclick="lockApp()" class="hidden p-2 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition" title="ចាក់សោ">🔒</button>
+        <button onclick="openProfileModal()" class="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition active:scale-95">
+          ⚙️ Profile
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Date Bar -->
+    <div class="bg-slate-50/80 border-t border-slate-100">
+      <div class="max-w-6xl mx-auto px-4 py-1.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button onclick="shiftDate(-1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-slate-600 flex items-center justify-center text-xs transition active:scale-95">◀</button>
+          <div id="selectedDateLabel" class="font-bold text-indigo-700 text-xs sm:text-sm px-2 text-center"></div>
+          <button onclick="shiftDate(1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-slate-600 flex items-center justify-center text-xs transition active:scale-95">▶</button>
+        </div>
+        <button onclick="goToday()" class="px-3 py-1 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-slate-700 transition active:scale-95">
+          ថ្ងៃនេះ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-6xl mx-auto px-4 mt-4 sm:mt-6">
+
+    <!-- PAGE 1: HOROSCOPE -->
+    <section id="page_horoscope" class="app-page max-w-3xl mx-auto space-y-4 animate-fade-up">
+
+      <!-- Mini Task Summary Banner -->
+      <div id="miniTaskBanner" onclick="switchPage('tasks')" class="hidden cursor-pointer bg-white hover:bg-indigo-50/40 border border-slate-200 rounded-2xl px-4 py-2.5 shadow-2xs flex items-center justify-between gap-2 transition">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-base">📋</span>
+          <span id="miniTaskText" class="text-slate-700 font-medium"></span>
+        </div>
+        <span class="text-[11px] font-semibold text-indigo-600 shrink-0">មើលការងារ ➔</span>
+      </div>
+
+      <!-- 4 Period Selector Tabs -->
+      <div class="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm text-xs font-medium">
+        <button onclick="switchHoroscopePeriod('daily')" id="ptab_daily" class="period-tab active py-2 rounded-xl text-slate-600 transition">ប្រចាំថ្ងៃ</button>
+        <button onclick="switchHoroscopePeriod('weekly')" id="ptab_weekly" class="period-tab py-2 rounded-xl text-slate-600 transition">សប្តាហ៍</button>
+        <button onclick="switchHoroscopePeriod('monthly')" id="ptab_monthly" class="period-tab py-2 rounded-xl text-slate-600 transition">ប្រចាំខែ</button>
+        <button onclick="switchHoroscopePeriod('yearly')" id="ptab_yearly" class="period-tab py-2 rounded-xl text-slate-600 transition">ប្រចាំឆ្នាំ</button>
+      </div>
+
+      <!-- Horoscope Main Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-start justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+          <div>
+            <span id="hPeriodSubtitle" class="text-[11px] text-slate-400">រាសីប្រចាំថ្ងៃ</span>
+            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+              <span id="hStatus" class="text-base sm:text-lg font-bold text-indigo-700">-</span>
+              <span id="hOverall" class="text-xs font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-lg">0%</span>
+            </div>
+            <div id="hAlignmentBadge" class="hidden mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600"></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnSpeak" onclick="toggleSpeakHoroscope()" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-xl shadow-sm transition active:scale-95 flex items-center gap-1">
+              <span>🔊 ស្តាប់</span>
+            </button>
+            <button onclick="refreshCurrentHoroscope()" class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-xl transition active:scale-95" title="វិភាគថ្មី">
+              🔄
+            </button>
+          </div>
+        </div>
+
+        <div id="horoscopeLoading" class="space-y-3 animate-pulse py-4">
+          <div class="h-16 bg-slate-100 rounded-xl w-full"></div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="h-20 bg-slate-100 rounded-xl"></div>
+            <div class="h-20 bg-slate-100 rounded-xl"></div>
+            <div class="h-20 bg-slate-100 rounded-xl"></div>
+          </div>
+          <p id="loadingText" class="text-center text-xs text-slate-400 pt-2">កំពុងគណនា និងវិភាគជោគជតារាសី...</p>
+        </div>
+
+        <!-- DAILY VIEW -->
+        <div id="dailyContent" class="hidden space-y-4">
+          <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl text-xs">
+            <button onclick="setDailySubTab('overview')" id="htab_overview" class="h-tab active py-1.5 rounded-lg text-slate-600 transition">ទូទៅ & ៣ វេន</button>
+            <button onclick="setDailySubTab('details')" id="htab_details" class="h-tab py-1.5 rounded-lg text-slate-600 transition">លម្អិត ៤ ផ្នែក</button>
+            <button onclick="setDailySubTab('fengshui')" id="htab_fengshui" class="h-tab py-1.5 rounded-lg text-slate-600 transition">ប្រយ័ត្ន & ហុងស៊ុយ</button>
+          </div>
+
+          <div id="hpanel_overview" class="space-y-4 animate-fade-up">
+            <p id="hSummary" class="text-xs sm:text-sm leading-relaxed text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100"></p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                <div class="text-[10px] text-slate-400 mb-0.5">ពណ៌លើករាសី</div>
+                <div class="flex items-center justify-center gap-1.5 font-semibold text-slate-700">
+                  <span id="hColorDot" class="w-3 h-3 rounded-full border border-slate-200 inline-block"></span>
+                  <span id="hColor"></span>
+                </div>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                <div class="text-[10px] text-slate-400 mb-0.5">លេខនាំសំណាង</div>
+                <div id="hNumber" class="font-semibold text-slate-700"></div>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                <div class="text-[10px] text-slate-400 mb-0.5">ទិសល្អ</div>
+                <div id="hDirection" class="font-semibold text-slate-700"></div>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                <div class="text-[10px] text-slate-400 mb-0.5">⏰ ម៉ោងល្អ</div>
+                <div id="hHours" class="font-semibold text-emerald-700 text-[11px]"></div>
+              </div>
+            </div>
+
+            <!-- Unlucky Hours Strip -->
+            <div class="bg-rose-50/70 border border-rose-200 px-3.5 py-2.5 rounded-xl text-xs text-rose-800 flex items-start gap-2">
+              <span>⛔</span>
+              <div><b>ម៉ោងមិនល្អ / ម៉ោងឆុង៖</b> <span id="hUnluckyHours">-</span></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100"><div class="font-bold text-amber-800 mb-1">🌅 ពេលព្រឹក</div><p id="hMorning" class="text-slate-700 leading-relaxed"></p></div>
+              <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-100"><div class="font-bold text-sky-800 mb-1">☀️ ពេលរសៀល</div><p id="hAfternoon" class="text-slate-700 leading-relaxed"></p></div>
+              <div class="p-3 rounded-xl bg-violet-50/70 border border-violet-100"><div class="font-bold text-violet-800 mb-1">🌆 ពេលល្ងាច</div><p id="hEvening" class="text-slate-700 leading-relaxed"></p></div>
+            </div>
+            <div id="hClash" class="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl"></div>
+          </div>
+
+          <div id="hpanel_details" class="hidden space-y-3 animate-fade-up text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-xl border border-slate-100 bg-white">
+                <div class="flex justify-between items-center mb-1.5"><span class="font-bold text-slate-700">💼 ការងារ & មុខរបរ</span><span id="hWork" class="font-bold text-indigo-600">0%</span></div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-2"><div id="barWork" class="progress-fill bg-indigo-500 h-full"></div></div>
+                <p id="hWorkDetail" class="text-slate-600 leading-relaxed"></p>
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-100 bg-white">
+                <div class="flex justify-between items-center mb-1.5"><span class="font-bold text-slate-700">💰 ហិរញ្ញវត្ថុ & លាភសំណាង</span><span id="hFinance" class="font-bold text-amber-600">0%</span></div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-2"><div id="barFinance" class="progress-fill bg-amber-500 h-full"></div></div>
+                <p id="hFinanceDetail" class="text-slate-600 leading-relaxed"></p>
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-100 bg-white">
+                <div class="flex justify-between items-center mb-1.5"><span class="font-bold text-slate-700">❤️ ទំនាក់ទំនង & ស្នេហា</span><span id="hLove" class="font-bold text-rose-600">0%</span></div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-2"><div id="barLove" class="progress-fill bg-rose-500 h-full"></div></div>
+                <p id="hLoveDetail" class="text-slate-600 leading-relaxed"></p>
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-100 bg-white">
+                <div class="flex justify-between items-center mb-1.5"><span class="font-bold text-slate-700">🌿 សុខភាព & អារម្មណ៍</span><span id="hHealth" class="font-bold text-emerald-600">0%</span></div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-2"><div id="barHealth" class="progress-fill bg-emerald-500 h-full"></div></div>
+                <p id="hHealthDetail" class="text-slate-600 leading-relaxed"></p>
+              </div>
+            </div>
+          </div>
+
+          <div id="hpanel_fengshui" class="hidden space-y-3 animate-fade-up text-xs">
+            <div class="bg-red-50/80 border border-red-200 rounded-xl p-3.5"><div class="font-bold text-red-800 mb-1.5">🚨 ចំណុចប្រុងប្រយ័ត្នខ្ពស់ & វិធីការពារ</div><ul id="hRedFlags" class="space-y-1.5 text-red-900 list-disc list-inside leading-relaxed"></ul></div>
+            <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5"><div class="font-bold text-blue-800 mb-1.5">🔮 រឿងរ៉ាវ ឬស្ថានភាពដែលអាចនឹងជួប</div><ul id="hEvents" class="space-y-1 text-slate-700 list-disc list-inside leading-relaxed"></ul></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-teal-50/70 border border-teal-100 rounded-xl p-3.5"><div class="font-bold text-teal-800 mb-1">🤝 មនុស្សនាំសំណាង (ឆ្នាំគាំទ្រ)</div><p id="hNobleman" class="text-teal-900 leading-relaxed"></p></div>
+              <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5"><div class="font-bold text-indigo-800 mb-1">🧭 វិធីកែខៃ & ដំបូន្មានហុងស៊ុយ</div><p id="hFengShui" class="text-indigo-900 leading-relaxed"></p></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3.5"><div class="font-bold text-emerald-800 mb-1.5">✅ រឿងគួរធ្វើ</div><ul id="hDos" class="space-y-1 text-emerald-900 list-disc list-inside"></ul></div>
+              <div class="bg-rose-50/70 border border-rose-100 rounded-xl p-3.5"><div class="font-bold text-rose-800 mb-1.5">⚠️ រឿងហាមធ្វើ / គួរចៀសវាង</div><ul id="hDonts" class="space-y-1 text-rose-900 list-disc list-inside"></ul></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PERIOD VIEW -->
+        <div id="periodContent" class="hidden space-y-4 animate-fade-up text-xs">
+          <div class="bg-indigo-50/60 border border-indigo-100 p-3.5 rounded-xl"><div id="pTitle" class="font-bold text-indigo-900 text-sm mb-1.5"></div><p id="pOverview" class="text-slate-700 leading-relaxed text-xs sm:text-sm"></p></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100"><div class="text-slate-400">💼 ការងារ</div><div id="pWorkScore" class="font-bold text-indigo-600 text-sm mt-0.5">0%</div></div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100"><div class="text-slate-400">💰 ហិរញ្ញវត្ថុ</div><div id="pFinScore" class="font-bold text-amber-600 text-sm mt-0.5">0%</div></div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100"><div class="text-slate-400">❤️ ទំនាក់ទំនង</div><div id="pLoveScore" class="font-bold text-rose-600 text-sm mt-0.5">0%</div></div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100"><div class="text-slate-400">🌿 សុខភាព</div><div id="pHealthScore" class="font-bold text-emerald-600 text-sm mt-0.5">0%</div></div>
+          </div>
+          <div class="space-y-2.5">
+            <div class="p-3.5 rounded-xl border border-slate-100 bg-white"><div class="font-bold text-slate-800 mb-1">💼 ការងារ និងមុខរបរ</div><p id="pWorkText" class="text-slate-600 leading-relaxed"></p></div>
+            <div class="p-3.5 rounded-xl border border-slate-100 bg-white"><div class="font-bold text-slate-800 mb-1">💰 ហិរញ្ញវត្ថុ និងហានិភ័យ</div><p id="pFinText" class="text-slate-600 leading-relaxed"></p></div>
+            <div class="p-3.5 rounded-xl border border-slate-100 bg-white"><div class="font-bold text-slate-800 mb-1">❤️ ទំនាក់ទំនង និងសុខភាព</div><p id="pLoveHealthText" class="text-slate-600 leading-relaxed"></p></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-rose-50/80 border border-rose-200 rounded-xl p-3.5"><div class="font-bold text-rose-800 mb-1.5">🚨 បញ្ហាគួរប្រុងប្រយ័ត្ន & វិធីការពារ</div><ul id="pCautions" class="space-y-1 text-rose-900 list-disc list-inside leading-relaxed"></ul></div>
+            <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3.5"><div class="font-bold text-emerald-800 mb-1.5">✨ ឱកាសល្អៗសំខាន់</div><ul id="pHighlights" class="space-y-1 text-emerald-900 list-disc list-inside leading-relaxed"></ul></div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5"><div class="font-bold text-amber-900 mb-1">🌟 ពេលវេលាល្អ & ពេលវេលាគួរប្រយ័ត្ន</div><p id="pLuckyPeriods" class="text-amber-800"></p></div>
+          <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5"><div class="font-bold text-indigo-800 mb-1">🧭 យុទ្ធសាស្ត្រការពារ និងដំបូន្មានហុងស៊ុយ</div><p id="pFengShui" class="text-indigo-900 leading-relaxed"></p></div>
+        </div>
+      </div>
+
+      <!-- Compact Astrology Identity -->
+      <div id="astroSummaryCard" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs hidden">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2.5">🧭 អត្តសញ្ញាណហោរាសាស្ត្ររបស់អ្នក</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100"><div class="text-[10px] text-slate-400">ឆ្នាំកំណើត & ធាតុ</div><div id="badgeChinese" class="font-semibold text-slate-700 mt-0.5">-</div></div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100"><div class="text-[10px] text-slate-400">តារានិករសកល</div><div id="badgeWestern" class="font-semibold text-slate-700 mt-0.5">-</div></div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100 col-span-2 sm:col-span-1"><div class="text-[10px] text-slate-400">លេខហុងស៊ុយ (Kua)</div><div id="badgeKua" class="font-semibold text-slate-700 mt-0.5">-</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: NOTION WORK MANAGEMENT (Board View ⇄ List View + Modal Add) -->
+    <section id="page_tasks" class="app-page hidden space-y-4 animate-fade-up">
+
+      <!-- Clean Compact Header Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="font-bold text-slate-800 text-base">📋 ការងារ</h2>
+            <!-- View Mode Toggle (Board vs List) -->
+            <div class="flex items-center bg-slate-100 p-0.5 rounded-lg text-[11px]">
+              <button onclick="setTaskViewMode('board')" id="vbtn_board" class="view-btn active px-2.5 py-1 rounded-md text-slate-600 transition">🗂️ Board</button>
+              <button onclick="setTaskViewMode('list')" id="vbtn_list" class="view-btn px-2.5 py-1 rounded-md text-slate-600 transition">📃 List</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="openAddNoteModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
+              + ការងារថ្មី
+            </button>
+            <button onclick="handleRollover()" class="px-2.5 py-1.5 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl transition active:scale-95" title="រុញការងារចាស់មកថ្ងៃនេះ">
+              ↪️
+            </button>
+          </div>
+        </div>
+
+        <!-- Search + Scope + Category Filter -->
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="noteSearch" type="text" oninput="renderNotionBoard()" placeholder="🔍 ស្វែងរកការងារ..." class="flex-1 min-w-[160px] px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <button onclick="toggleTaskScope()" id="btnTaskScope" class="px-2.5 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">📅 ថ្ងៃនេះ</button>
+          <select id="catFilter" onchange="renderNotionBoard()" class="px-2.5 py-1.5 text-xs bg-slate-100 border-0 rounded-xl text-slate-700 outline-none">
+            <option value="all">គ្រប់ប្រភេទ</option>
+            <option value="បន្ទាន់">🔥 បន្ទាន់</option>
+            <option value="overdue">🚨 ហួសកំណត់</option>
+            <option value="ការងារ">💼 ការងារ</option>
+            <option value="ផ្ទាល់ខ្លួន">📌 ផ្ទាល់ខ្លួន</option>
+          </select>
+        </div>
+
+        <!-- Progress Bar -->
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400">វឌ្ឍនភាព</span>
+            <span id="taskProgressText" class="font-bold text-indigo-600">0% (0/0)</span>
+          </div>
+          <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+            <div id="taskProgressBar" class="progress-fill bg-gradient-to-r from-indigo-500 to-emerald-500 h-full"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOARD VIEW CONTAINER -->
+      <div id="boardViewContainer" class="space-y-3">
+        <!-- Mobile Stage Filter Pills -->
+        <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs font-medium">
+          <button onclick="setMobileStage('To Do')" id="spill_To Do" class="stage-pill active px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">📌 ត្រូវធ្វើ (<span id="mc_todo">0</span>)</button>
+          <button onclick="setMobileStage('In Progress')" id="spill_In Progress" class="stage-pill px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">⚡ កំពុងធ្វើ (<span id="mc_prog">0</span>)</button>
+          <button onclick="setMobileStage('Review')" id="spill_Review" class="stage-pill px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">👀 ត្រួតពិនិត្យ (<span id="mc_rev">0</span>)</button>
+          <button onclick="setMobileStage('Done')" id="spill_Done" class="stage-pill px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">✅ រួចរាល់ (<span id="mc_done">0</span>)</button>
+        </div>
+
+        <!-- 4-Column Kanban Board (Independent Scroll per column) -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
+          <div id="col_To Do" ondragover="onDragOver(event, this)" ondragleave="onDragLeave(this)" ondrop="onDrop(event, 'To Do', this)" class="notion-col bg-slate-100/70 rounded-2xl p-3 border border-slate-200/80 space-y-2.5 transition">
+            <div class="flex items-center justify-between px-1"><span class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> 📌 ត្រូវធ្វើ</span><span id="cnt_todo" class="text-[11px] font-bold bg-white text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">0</span></div>
+            <div id="list_To Do" class="space-y-2 min-h-[120px] lg:max-h-[62vh] lg:overflow-y-auto pr-0.5"></div>
+          </div>
+
+          <div id="col_In Progress" ondragover="onDragOver(event, this)" ondragleave="onDragLeave(this)" ondrop="onDrop(event, 'In Progress', this)" class="notion-col hidden lg:block bg-indigo-50/50 rounded-2xl p-3 border border-indigo-100 space-y-2.5 transition">
+            <div class="flex items-center justify-between px-1"><span class="text-xs font-bold text-indigo-800 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> ⚡ កំពុងធ្វើ</span><span id="cnt_prog" class="text-[11px] font-bold bg-white text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100">0</span></div>
+            <div id="list_In Progress" class="space-y-2 min-h-[120px] lg:max-h-[62vh] lg:overflow-y-auto pr-0.5"></div>
+          </div>
+
+          <div id="col_Review" ondragover="onDragOver(event, this)" ondragleave="onDragLeave(this)" ondrop="onDrop(event, 'Review', this)" class="notion-col hidden lg:block bg-amber-50/50 rounded-2xl p-3 border border-amber-100 space-y-2.5 transition">
+            <div class="flex items-center justify-between px-1"><span class="text-xs font-bold text-amber-800 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> 👀 ត្រួតពិនិត្យ</span><span id="cnt_rev" class="text-[11px] font-bold bg-white text-amber-700 px-2 py-0.5 rounded-full border border-amber-100">0</span></div>
+            <div id="list_Review" class="space-y-2 min-h-[120px] lg:max-h-[62vh] lg:overflow-y-auto pr-0.5"></div>
+          </div>
+
+          <div id="col_Done" ondragover="onDragOver(event, this)" ondragleave="onDragLeave(this)" ondrop="onDrop(event, 'Done', this)" class="notion-col hidden lg:block bg-emerald-50/50 rounded-2xl p-3 border border-emerald-100 space-y-2.5 transition">
+            <div class="flex items-center justify-between px-1"><span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ✅ រួចរាល់</span><span id="cnt_done" class="text-[11px] font-bold bg-white text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-100">0</span></div>
+            <div id="list_Done" class="space-y-2 min-h-[120px] lg:max-h-[62vh] lg:overflow-y-auto pr-0.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPACT LIST VIEW CONTAINER -->
+      <div id="listViewContainer" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 divide-y divide-slate-100 overflow-hidden animate-fade-up"></div>
+    </section>
+
+    <!-- PAGE 3: FULL KHMER CALENDAR -->
+    <section id="page_calendar" class="app-page hidden max-w-3xl mx-auto space-y-4 animate-fade-up">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="calendarMonthTitle" class="font-bold text-slate-800 text-base sm:text-lg"></h2>
+          <div class="flex items-center gap-1">
+            <button onclick="changeMonth(-1)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-600 text-xs">◀</button>
+            <button onclick="goToday()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">ថ្ងៃនេះ</button>
+            <button onclick="changeMonth(1)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-600 text-xs">▶</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold text-slate-400 mb-2">
+          <div class="text-rose-500">អាទិត្យ</div><div>ចន្ទ</div><div>អង្គារ</div><div>ពុធ</div><div>ព្រហ</div><div>សុក្រ</div><div>សៅរ៍</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center"></div>
+        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-500">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> បុណ្យជាតិ</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span> មានការងារ</span>
+          <span class="flex items-center gap-1">🌕 ថ្ងៃសីល</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <div id="calDetailDate" class="font-bold text-slate-800 text-base"></div>
+            <div id="calDetailLunar" class="text-xs text-indigo-600 font-medium mt-0.5"></div>
+          </div>
+          <button onclick="switchPage('horoscope')" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium rounded-xl transition">✨ មើលរាសីលម្អិត ➔</button>
+        </div>
+        <div id="calDetailHoliday" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-semibold flex items-center gap-2"></div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-700">📌 កម្មវិធី និងការងារក្នុងថ្ងៃនេះ</span>
+            <button onclick="openAddNoteModal()" class="text-[11px] text-indigo-600 hover:underline">+ បន្ថែមការងារ</button>
+          </div>
+          <div id="calDetailEvents" class="space-y-1.5 text-xs"></div>
+        </div>
+        <div class="pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-700">🧭 ដួងរាសីថ្ងៃនេះ (គួរធ្វើ & មិនគួរធ្វើ)</span>
+            <span id="calHoroscopeStatus" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">កំពុងផ្ទុក...</span>
+          </div>
+          <div id="calHoroscopeLoading" class="text-xs text-slate-400 py-2">កំពុងទាញទិន្នន័យរាសី...</div>
+          <div id="calHoroscopeDoDont" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3"><div class="font-bold text-emerald-800 mb-1">✅ គួរធ្វើ</div><ul id="calDos" class="space-y-1 text-emerald-900 list-disc list-inside"></ul></div>
+            <div class="bg-rose-50/70 border border-rose-100 rounded-xl p-3"><div class="font-bold text-rose-800 mb-1">⚠️ មិនគួរធ្វើ</div><ul id="calDonts" class="space-y-1 text-rose-900 list-disc list-inside"></ul></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2">
+    <div class="grid grid-cols-3 h-16 max-w-md mx-auto">
+      <button onclick="switchPage('horoscope')" id="mnav_horoscope" class="mobile-nav-btn active flex flex-col items-center justify-center gap-1 text-slate-400 relative">
+        <span class="nav-indicator absolute top-0 w-10 h-0.5 bg-indigo-600 rounded-full opacity-0 transition"></span>
+        <span class="text-lg leading-none">✨</span><span class="text-[11px]">រាសី</span>
+      </button>
+      <button onclick="switchPage('tasks')" id="mnav_tasks" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 relative">
+        <span class="nav-indicator absolute top-0 w-10 h-0.5 bg-indigo-600 rounded-full opacity-0 transition"></span>
+        <span class="text-lg leading-none relative">📋<span id="mobileTaskBadge" class="hidden absolute -top-1 -right-2 bg-rose-500 text-white text-[9px] font-bold px-1 rounded-full min-w-[14px] text-center">0</span></span>
+        <span class="text-[11px]">ការងារ</span>
+      </button>
+      <button onclick="switchPage('calendar')" id="mnav_calendar" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 relative">
+        <span class="nav-indicator absolute top-0 w-10 h-0.5 bg-indigo-600 rounded-full opacity-0 transition"></span>
+        <span class="text-lg leading-none">📅</span><span class="text-[11px]">ប្រតិទិន</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Add / Edit Task Modal (Unified for Clean UI) -->
+  <div id="taskModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl animate-fade-up">
+      <h3 id="taskModalTitle" class="font-bold text-base text-slate-800 mb-3">+ បន្ថែមការងារថ្មី</h3>
+      <form onsubmit="handleSaveTask(event)" class="space-y-3">
+        <input type="hidden" id="mNoteId">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ចំណងជើងការងារ</label>
+          <input id="mNoteTitle" type="text" required placeholder="ឧ. រៀបចំរបាយការណ៍ប្រចាំខែ..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">📝 កំណត់ត្រាលម្អិត / Link ឯកសារ</label>
+          <textarea id="mNoteDesc" rows="3" placeholder="ព័ត៌មានបន្ថែម..." class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ដំណាក់កាល</label>
+            <select id="mNoteStatus" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl bg-white outline-none">
+              <option value="To Do">📌 ត្រូវធ្វើ</option>
+              <option value="In Progress">⚡ កំពុងធ្វើ</option>
+              <option value="Review">👀 ត្រួតពិនិត្យ</option>
+              <option value="Done">✅ រួចរាល់</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ប្រភេទ</label>
+            <select id="mNoteCategory" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl bg-white outline-none">
+              <option value="ការងារ">💼 ការងារ</option>
+              <option value="បន្ទាន់">🔥 បន្ទាន់</option>
+              <option value="ផ្ទាល់ខ្លួន">📌 ផ្ទាល់ខ្លួន</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">🎯 ថ្ងៃផុតកំណត់</label>
+            <input id="mNoteDueDate" type="date" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">⏰ ម៉ោង</label>
+            <input id="mNoteTime" type="time" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl outline-none">
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeTaskModal()" class="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl">បោះបង់</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl">រក្សាទុក</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div id="profileModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl animate-fade-up">
+      <h3 class="font-bold text-lg text-slate-800 mb-1">កំណត់ព័ត៌មានផ្ទាល់ខ្លួន</h3>
+      <p class="text-xs text-slate-500 mb-4">បំពេញមុខរបរ និងលេខកូដ PIN (បើចង់ចាក់សោការពារឯកជនភាព)។</p>
+      <form onsubmit="handleSaveProfile(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ឈ្មោះរបស់អ្នក</label>
+          <input id="pName" type="text" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">មុខរបរ / តួនាទីការងារ</label>
+          <input id="pOccupation" type="text" placeholder="ឧ. Digital Marketing Officer..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ថ្ងៃ-ខែ-ឆ្នាំកំណើត</label>
+            <input id="pDob" type="date" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ភេទ</label>
+            <select id="pGender" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+              <option value="ប្រុស">ប្រុស</option>
+              <option value="ស្រី">ស្រី</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">🔒 លេខកូដ PIN ៤ ខ្ទង់ (ទុកទទេ = មិនចាក់សោ)</label>
+          <input id="pPin" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{0,4}" placeholder="ឧ. 1234" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeProfileModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">បិទ</button>
+          <button type="submit" class="px-5 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl">រក្សាទុក</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // កំណត់ API URL និង SECRET KEY របស់អ្នកនៅទីនេះ (ប្តូរតាម Apps Script របស់អ្នក)
+    // =========================================================================
+    const API_URL = https://script.google.com/macros/s/AKfycbwAo5oF4B2HjC6fCNqbGtK2lJQzh4On5EZOiZXJ9cLULpnxpjh-Rrm23erRcwHOLJ7i/exec;
+    const API_SECRET = Limchheang2; // ត្រូវដូច APP_SECRET_KEY ក្នុង Script Properties
+
+    async function apiCall(action, payload = {}) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, secret: API_SECRET, ...payload })
+      });
+      return await res.json();
+    }
+
+    const CACHE_KEY = 'kh_pwa_cache_v2';
+    const H_CACHE_PREFIX = 'kh_horoscope_';
+
+    let state = {
+      profile: {},
+      notes: [],
+      currentMonth: new Date(),
+      selectedDate: formatDateISO(new Date()),
+      activePage: 'horoscope',
+      horoscopePeriod: 'daily',
+      dailySubTab: 'overview',
+      taskScope: 'selectedDate',
+      taskViewMode: 'board', // board | list
+      mobileStage: 'To Do',
+      currentSpokenText: ''
+    };
+
+    let audioPlayer = null, isSpeaking = false, draggedNoteId = null;
+    const KHMER_MONTHS = ['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
+    const KHMER_WEEKDAYS = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'];
+
+    const KH_FIXED_HOLIDAYS = {
+      '01-01': 'ទិវាបុណ្យចូលឆ្នាំសកល', '01-07': 'ទិវាជ័យជម្នះ ៧ មករា', '03-08': 'ទិវាអន្តរជាតិនារី',
+      '04-14': 'ចូលឆ្នាំថ្មីប្រពៃណីជាតិ', '04-15': 'ចូលឆ្នាំថ្មីប្រពៃណីជាតិ', '04-16': 'ចូលឆ្នាំថ្មីប្រពៃណីជាតិ',
+      '05-01': 'ទិវាពលកម្មអន្តរជាតិ', '05-14': 'ព្រះរាជពិធីចម្រើនព្រះជន្មព្រះមហាក្សត្រ',
+      '06-18': 'ព្រះរាជពិធីចម្រើនព្រះជន្មសម្តេចម៉ែ', '09-24': 'ទិវាប្រកាសរដ្ឋធម្មនុញ្ញ',
+      '10-15': 'ទិវាគោរពព្រះវិញ្ញាណក្ខន្ធព្រះបរមរតនកោដ្ឋ', '10-29': 'ព្រះរាជពិធីគ្រងព្រះបរមរាជសម្បត្តិ',
+      '11-09': 'បុណ្យឯករាជ្យជាតិ', '12-29': 'ទិវាសន្តិភាពនៅកម្ពុជា'
+    };
+    const KH_VARIABLE_HOLIDAYS = {
+      '2026-02-02': 'បុណ្យមាឃបូជា', '2026-05-01': 'បុណ្យវិសាខបូជា', '2026-05-05': 'ច្រត់ព្រះនង្គ័ល',
+      '2026-10-10': 'បុណ្យភ្ជុំបិណ្ឌ', '2026-10-11': 'បុណ្យភ្ជុំបិណ្ឌ', '2026-10-12': 'បុណ្យភ្ជុំបិណ្ឌ',
+      '2026-11-23': 'បុណ្យអុំទូក', '2026-11-24': 'បុណ្យអុំទូក', '2026-11-25': 'បុណ្យអុំទូក',
+      '2027-02-21': 'បុណ្យមាឃបូជា', '2027-05-20': 'បុណ្យវិសាខបូជា', '2027-05-24': 'ច្រត់ព្រះនង្គ័ល',
+      '2027-09-29': 'បុណ្យភ្ជុំបិណ្ឌ', '2027-09-30': 'បុណ្យភ្ជុំបិណ្ឌ', '2027-10-01': 'បុណ្យភ្ជុំបិណ្ឌ',
+      '2027-11-12': 'បុណ្យអុំទូក', '2027-11-13': 'បុណ្យអុំទូក', '2027-11-14': 'បុណ្យអុំទូក'
+    };
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-slate-800 text-white' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium animate-fade-up ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    function saveLocalCache() {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ profile: state.profile, notes: state.notes })); } catch (e) {}
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        state.profile = parsed.profile || {};
+        state.notes = parsed.notes || [];
+        return true;
+      } catch (e) { return false; }
+    }
+
+    window.onload = async () => {
+      const hasCache = loadLocalCache();
+      renderCalendar();
+      updateSelectedDateUI();
+      if (hasCache) {
+        updateProfileUI();
+        renderNotionBoard();
+        if (state.profile.pin && state.profile.pin.length === 4 && sessionStorage.getItem('app_unlocked') !== 'true') {
+          document.getElementById('pinOverlay').classList.remove('hidden');
+        }
+        if (state.profile.dob) loadCurrentHoroscope(false);
+      }
+
+      try {
+        const res = await apiCall('getInitialData');
+        if (!res.success) { showToast(res.error || 'មិនអាចភ្ជាប់ API បានទេ', 'error'); return; }
+        state.profile = res.profile || {};
+        state.notes = res.notes || [];
+        saveLocalCache();
+
+        if (state.profile.pin && state.profile.pin.length === 4) {
+          document.getElementById('btnLock').classList.remove('hidden');
+          if (sessionStorage.getItem('app_unlocked') !== 'true') document.getElementById('pinOverlay').classList.remove('hidden');
+        }
+        updateProfileUI();
+        renderCalendar();
+        renderNotionBoard();
+        if (!state.profile.dob) {
+          document.getElementById('horoscopeLoading').classList.add('hidden');
+          openProfileModal();
+        } else if (!hasCache) {
+          loadCurrentHoroscope(false);
+        }
+      } catch (err) {
+        showToast('មានបញ្ហាភ្ជាប់អ៊ីនធឺណិត ឬ API URL!', 'error');
+      }
+    };
+
+    function switchPage(pageName) {
+      state.activePage = pageName;
+      ['horoscope', 'tasks', 'calendar'].forEach(p => {
+        document.getElementById('page_' + p).classList.toggle('hidden', p !== pageName);
+        const mBtn = document.getElementById('mnav_' + p);
+        const dBtn = document.getElementById('dnav_' + p);
+        if (mBtn) mBtn.classList.toggle('active', p === pageName);
+        if (dBtn) dBtn.classList.toggle('active', p === pageName);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function applyScoreTheme(score) {
+      const statusEl = document.getElementById('hStatus');
+      const overallEl = document.getElementById('hOverall');
+      statusEl.className = 'text-base sm:text-lg font-bold';
+      overallEl.className = 'text-xs font-bold px-2.5 py-0.5 rounded-lg';
+      if (score < 50) { statusEl.classList.add('text-rose-600'); overallEl.classList.add('bg-rose-100', 'text-rose-700'); }
+      else if (score < 70) { statusEl.classList.add('text-amber-600'); overallEl.classList.add('bg-amber-100', 'text-amber-700'); }
+      else if (score < 85) { statusEl.classList.add('text-indigo-700'); overallEl.classList.add('bg-indigo-50', 'text-indigo-700'); }
+      else { statusEl.classList.add('text-emerald-600'); overallEl.classList.add('bg-emerald-100', 'text-emerald-700'); }
+    }
+
+    function switchHoroscopePeriod(period) {
+      state.horoscopePeriod = period;
+      ['daily', 'weekly', 'monthly', 'yearly'].forEach(p => document.getElementById('ptab_' + p).classList.toggle('active', p === period));
+      loadCurrentHoroscope(false);
+    }
+
+    function setDailySubTab(tabName) {
+      state.dailySubTab = tabName;
+      ['overview', 'details', 'fengshui'].forEach(t => {
+        document.getElementById('htab_' + t).classList.toggle('active', t === tabName);
+        document.getElementById('hpanel_' + t).classList.toggle('hidden', t !== tabName);
+      });
+    }
+
+    function refreshCurrentHoroscope() { loadCurrentHoroscope(true); }
+
+    function getISOWeekKey(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      dt.setUTCDate(dt.getUTCDate() + 4 - (dt.getUTCDay() || 7));
+      const weekNo = Math.ceil((((dt - new Date(Date.UTC(dt.getUTCFullYear(), 0, 1))) / 86400000) + 1) / 7);
+      return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+    }
+
+    function renderDailyData(data) {
+      state.currentSpokenText = data.spoken_script || data.summary || '';
+      const score = Number(data.overall_score || 0);
+      document.getElementById('hStatus').textContent = data.status || '-';
+      document.getElementById('hOverall').textContent = `${score}%`;
+      applyScoreTheme(score);
+
+      if (data.day_pillar && data.day_relation) {
+        const badge = document.getElementById('hAlignmentBadge');
+        badge.textContent = `🧭 ${data.day_pillar} • ${data.day_relation}`;
+        badge.className = 'mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full ' +
+          (score < 50 ? 'bg-rose-50 text-rose-700 border border-rose-200' : (score < 70 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600'));
+        badge.classList.remove('hidden');
+      }
+
+      document.getElementById('hSummary').textContent = data.summary || '';
+      document.getElementById('hMorning').textContent = data.morning_forecast || '-';
+      document.getElementById('hAfternoon').textContent = data.afternoon_forecast || '-';
+      document.getElementById('hEvening').textContent = data.evening_forecast || '-';
+
+      document.getElementById('hWork').textContent = `${data.work_score || 0}%`;
+      document.getElementById('hWorkDetail').textContent = data.work_detail || '';
+      document.getElementById('hFinance').textContent = `${data.finance_score || 0}%`;
+      document.getElementById('hFinanceDetail').textContent = data.finance_detail || '';
+      document.getElementById('hLove').textContent = `${data.love_score || 0}%`;
+      document.getElementById('hLoveDetail').textContent = data.love_detail || '';
+      document.getElementById('hHealth').textContent = `${data.health_score || 0}%`;
+      document.getElementById('hHealthDetail').textContent = data.health_detail || '';
+
+      document.getElementById('hEvents').innerHTML = (data.possible_events || []).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('hRedFlags').innerHTML = (data.red_flags || []).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('hNobleman').textContent = data.nobleman_year || '-';
+      document.getElementById('hFengShui').textContent = data.feng_shui_tip || '';
+      document.getElementById('hDos').innerHTML = (data.dos || []).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('hDonts').innerHTML = (data.donts || []).map(x => `<li>${x}</li>`).join('');
+
+      document.getElementById('calHoroscopeLoading').classList.add('hidden');
+      document.getElementById('calHoroscopeDoDont').classList.remove('hidden');
+      document.getElementById('calHoroscopeStatus').textContent = `${data.status || '-'} (${score}%)`;
+      document.getElementById('calDos').innerHTML = (data.dos || []).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('calDonts').innerHTML = (data.donts || []).map(x => `<li>${x}</li>`).join('');
+
+      document.getElementById('hColor').textContent = data.lucky_color || '-';
+      document.getElementById('hColorDot').style.backgroundColor = data.lucky_color_hex || '#6366f1';
+      document.getElementById('hNumber').textContent = data.lucky_number || '-';
+      document.getElementById('hDirection').textContent = data.lucky_direction || '-';
+      document.getElementById('hHours').textContent = data.lucky_hours || '-';
+      document.getElementById('hUnluckyHours').textContent = data.unlucky_hours || data.clash_note || '-';
+      document.getElementById('hClash').textContent = `💡 ចំណាំប្រចាំថ្ងៃ៖ ${data.clash_note || ''}`;
+
+      document.getElementById('horoscopeLoading').classList.add('hidden');
+      document.getElementById('dailyContent').classList.remove('hidden');
+      setTimeout(() => {
+        document.getElementById('barWork').style.width = `${data.work_score || 0}%`;
+        document.getElementById('barFinance').style.width = `${data.finance_score || 0}%`;
+        document.getElementById('barLove').style.width = `${data.love_score || 0}%`;
+        document.getElementById('barHealth').style.width = `${data.health_score || 0}%`;
+      }, 50);
+    }
+
+    function renderPeriodData(data, periodLabel) {
+      state.currentSpokenText = data.spoken_script || data.overview || '';
+      const score = Number(data.overall_score || 0);
+      document.getElementById('hStatus').textContent = data.status || '-';
+      document.getElementById('hOverall').textContent = `${score}%`;
+      applyScoreTheme(score);
+
+      document.getElementById('pTitle').textContent = data.title || `រាសី${periodLabel}`;
+      document.getElementById('pOverview').textContent = data.overview || '';
+      document.getElementById('pWorkScore').textContent = `${data.work_score || 0}%`;
+      document.getElementById('pFinScore').textContent = `${data.finance_score || 0}%`;
+      document.getElementById('pLoveScore').textContent = `${data.love_score || 0}%`;
+      document.getElementById('pHealthScore').textContent = `${data.health_score || 0}%`;
+      document.getElementById('pWorkText').textContent = data.work_forecast || '';
+      document.getElementById('pFinText').textContent = data.finance_forecast || '';
+      document.getElementById('pLoveHealthText').textContent = data.love_health_forecast || '';
+      document.getElementById('pHighlights').innerHTML = (data.highlights || []).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('pCautions').innerHTML = (data.cautions || []).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('pLuckyPeriods').textContent = data.lucky_periods || '-';
+      document.getElementById('pFengShui').textContent = data.feng_shui_advice || '';
+
+      document.getElementById('horoscopeLoading').classList.add('hidden');
+      document.getElementById('periodContent').classList.remove('hidden');
+    }
+
+    async function loadCurrentHoroscope(forceRefresh = false) {
+      if (!state.profile.dob) { openProfileModal(); return; }
+      stopSpeaking();
+      const astro = computeAstrology(state.profile.dob, state.profile.gender);
+      const profileInfo = { ...state.profile, ...astro };
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+
+      document.getElementById('dailyContent').classList.add('hidden');
+      document.getElementById('periodContent').classList.add('hidden');
+      document.getElementById('hAlignmentBadge').classList.add('hidden');
+
+      if (state.horoscopePeriod === 'daily') {
+        document.getElementById('hPeriodSubtitle').textContent = `រាសីប្រចាំថ្ងៃ (${d} ${KHMER_MONTHS[m - 1]} ${y})`;
+        const localKey = `${H_CACHE_PREFIX}daily_${state.selectedDate}_${state.profile.dob}`;
+        if (!forceRefresh && localStorage.getItem(localKey)) {
+          renderDailyData(JSON.parse(localStorage.getItem(localKey)));
+          return;
+        }
+        document.getElementById('horoscopeLoading').classList.remove('hidden');
+        document.getElementById('loadingText').textContent = 'កំពុងគណនាថ្ងៃឆុង/ល្អ និងវិភាគរាសីប្រចាំថ្ងៃ...';
+        try {
+          const res = await apiCall('getDailyHoroscope', { dateStr: state.selectedDate, profileInfo, forceRefresh });
+          if (!res.success) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast(res.error, 'error'); return; }
+          localStorage.setItem(localKey, JSON.stringify(res.data));
+          renderDailyData(res.data);
+        } catch (err) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast('មិនអាចទាញរាសីបានទេ!', 'error'); }
+
+      } else {
+        let periodKey = '', periodLabel = '';
+        if (state.horoscopePeriod === 'weekly') { periodKey = getISOWeekKey(state.selectedDate); periodLabel = `សប្តាហ៍ទី ${periodKey.split('-W')[1]} ឆ្នាំ ${y}`; }
+        else if (state.horoscopePeriod === 'monthly') { periodKey = `${y}-${String(m).padStart(2, '0')}`; periodLabel = `ខែ${KHMER_MONTHS[m - 1]} ឆ្នាំ ${y}`; }
+        else { periodKey = `${y}`; periodLabel = `ឆ្នាំ ${y}`; }
+
+        document.getElementById('hPeriodSubtitle').textContent = `រាសី${periodLabel}`;
+        const localKey = `${H_CACHE_PREFIX}${state.horoscopePeriod}_${periodKey}_${state.profile.dob}`;
+        if (!forceRefresh && localStorage.getItem(localKey)) {
+          renderPeriodData(JSON.parse(localStorage.getItem(localKey)), periodLabel);
+          return;
+        }
+        document.getElementById('horoscopeLoading').classList.remove('hidden');
+        document.getElementById('loadingText').textContent = `កំពុងវិភាគរាសី${periodLabel}...`;
+        try {
+          const res = await apiCall('getPeriodHoroscope', { periodType: state.horoscopePeriod, periodKey, periodLabel, profileInfo, forceRefresh });
+          if (!res.success) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast(res.error, 'error'); return; }
+          localStorage.setItem(localKey, JSON.stringify(res.data));
+          renderPeriodData(res.data, periodLabel);
+        } catch (err) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast('មិនអាចទាញរាសីបានទេ!', 'error'); }
+      }
+    }
+
+    // TASK VIEW MODE (Board ⇄ List)
+    function setTaskViewMode(mode) {
+      state.taskViewMode = mode;
+      document.getElementById('vbtn_board').classList.toggle('active', mode === 'board');
+      document.getElementById('vbtn_list').classList.toggle('active', mode === 'list');
+      document.getElementById('boardViewContainer').classList.toggle('hidden', mode !== 'board');
+      document.getElementById('listViewContainer').classList.toggle('hidden', mode !== 'list');
+      renderNotionBoard();
+    }
+
+    function onDragStart(e, id) { draggedNoteId = id; e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); }
+    function onDragEnd(e) { e.currentTarget.classList.remove('dragging'); }
+    function onDragOver(e, colEl) { e.preventDefault(); colEl.classList.add('drag-over'); }
+    function onDragLeave(colEl) { colEl.classList.remove('drag-over'); }
+    function onDrop(e, newStage, colEl) { e.preventDefault(); colEl.classList.remove('drag-over'); if (draggedNoteId) { handleChangeStage(draggedNoteId, newStage); draggedNoteId = null; } }
+
+    function toggleTaskScope() {
+      state.taskScope = state.taskScope === 'selectedDate' ? 'all' : 'selectedDate';
+      document.getElementById('btnTaskScope').textContent = state.taskScope === 'selectedDate' ? '📅 ថ្ងៃនេះ' : '🌐 ទាំងអស់';
+      renderNotionBoard();
+    }
+
+    function setMobileStage(stage) {
+      state.mobileStage = stage;
+      ['To Do', 'In Progress', 'Review', 'Done'].forEach(st => {
+        document.getElementById('spill_' + st).classList.toggle('active', st === stage);
+        document.getElementById('col_' + st).classList.toggle('hidden', st !== stage);
+      });
+    }
+
+    function getDueBadgeHtml(dueDate, isDone) {
+      if (!dueDate) return '';
+      const todayISO = formatDateISO(new Date());
+      if (isDone) return `<span class="text-[10px] bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded-md">🎯 ${dueDate}</span>`;
+      if (dueDate < todayISO) return `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-md">🚨 ហួស (${dueDate})</span>`;
+      if (dueDate === todayISO) return `<span class="text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded-md">⏳ ផុតថ្ងៃនេះ</span>`;
+      return `<span class="text-[10px] font-medium bg-sky-50 text-sky-700 border border-sky-100 px-1.5 py-0.5 rounded-md">🎯 ${dueDate}</span>`;
+    }
+
+    function renderNotionBoard() {
+      const todayISO = formatDateISO(new Date());
+      const pendingToday = state.notes.filter(n => n.date === state.selectedDate && n.status !== 'Done').length;
+      const overdueCount = state.notes.filter(n => n.status !== 'Done' && n.dueDate && n.dueDate < todayISO).length;
+
+      ['mobileTaskBadge', 'desktopTaskBadge'].forEach(id => {
+        const el = document.getElementById(id);
+        if (pendingToday > 0) { el.textContent = pendingToday; el.classList.remove('hidden'); } else { el.classList.add('hidden'); }
+      });
+
+      const banner = document.getElementById('miniTaskBanner');
+      if (pendingToday > 0 || overdueCount > 0) {
+        let txt = `ថ្ងៃនេះមានការងារ ${pendingToday} មិនទាន់ធ្វើ`;
+        if (overdueCount > 0) txt += ` (🚨 ${overdueCount} ហួសកំណត់)`;
+        document.getElementById('miniTaskText').textContent = txt;
+        banner.classList.remove('hidden');
+      } else { banner.classList.add('hidden'); }
+
+      const q = (document.getElementById('noteSearch').value || '').toLowerCase().trim();
+      const catF = document.getElementById('catFilter').value;
+
+      let list = state.notes.filter(n => state.taskScope === 'all' ? true : n.date === state.selectedDate);
+      if (catF === 'overdue') list = list.filter(n => n.status !== 'Done' && n.dueDate && n.dueDate < todayISO);
+      else if (catF !== 'all') list = list.filter(n => n.category === catF);
+      if (q) list = list.filter(n => n.title.toLowerCase().includes(q) || (n.description || '').toLowerCase().includes(q));
+      list.sort((a, b) => (a.dueDate || '9999-99-99').localeCompare(b.dueDate || '9999-99-99') || (a.time || '99:99').localeCompare(b.time || '99:99'));
+
+      const total = list.length, doneCount = list.filter(n => n.status === 'Done').length;
+      const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+      document.getElementById('taskProgressText').textContent = `${pct}% (${doneCount}/${total})`;
+      document.getElementById('taskProgressBar').style.width = `${pct}%`;
+
+      // Render Board View
+      const stages = [
+        { key: 'To Do', cntId: 'cnt_todo', mCntId: 'mc_todo' },
+        { key: 'In Progress', cntId: 'cnt_prog', mCntId: 'mc_prog' },
+        { key: 'Review', cntId: 'cnt_rev', mCntId: 'mc_rev' },
+        { key: 'Done', cntId: 'cnt_done', mCntId: 'mc_done' }
+      ];
+
+      stages.forEach(st => {
+        const items = list.filter(n => (n.status || 'To Do') === st.key);
+        document.getElementById(st.cntId).textContent = items.length;
+        document.getElementById(st.mCntId).textContent = items.length;
+        const container = document.getElementById('list_' + st.key);
+
+        if (items.length === 0) {
+          container.innerHTML = `<div class="text-center py-6 text-[11px] text-slate-400 border border-dashed border-slate-200/80 rounded-xl">ទទេ</div>`;
+          return;
+        }
+        container.innerHTML = items.map(n => {
+          const isDone = n.status === 'Done';
+          const catColor = n.category === 'បន្ទាន់' ? 'bg-rose-100 text-rose-700' : (n.category === 'ផ្ទាល់ខ្លួន' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700');
+          const timeBadge = n.time ? `<span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md">⏰ ${n.time}</span>` : '';
+          const descHtml = n.description ? `<p class="text-[11px] text-slate-500 bg-slate-50 px-2 py-1 rounded-lg line-clamp-2 break-words">${n.description}</p>` : '';
+          return `
+            <div draggable="true" ondragstart="onDragStart(event, '${n.id}')" ondragend="onDragEnd(event)" class="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs hover:border-indigo-300 transition space-y-2 cursor-grab">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs sm:text-sm leading-snug break-words ${isDone ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${n.title}</div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button onclick="openEditNoteModal('${n.id}')" class="text-slate-400 hover:text-indigo-600 text-xs p-1">✏️</button>
+                  <button onclick="handleDeleteNote('${n.id}')" class="text-slate-400 hover:text-rose-500 text-xs p-1">✕</button>
+                </div>
+              </div>
+              ${descHtml}
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${catColor}">${n.category}</span>
+                ${getDueBadgeHtml(n.dueDate, isDone)} ${timeBadge}
+              </div>
+              <div class="pt-1 border-t border-slate-100">
+                <select onchange="handleChangeStage('${n.id}', this.value)" class="w-full text-[11px] font-medium bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-700 outline-none">
+                  <option value="To Do" ${n.status === 'To Do' ? 'selected' : ''}>📌 ត្រូវធ្វើ</option>
+                  <option value="In Progress" ${n.status === 'In Progress' ? 'selected' : ''}>⚡ កំពុងធ្វើ</option>
+                  <option value="Review" ${n.status === 'Review' ? 'selected' : ''}>👀 ត្រួតពិនិត្យ</option>
+                  <option value="Done" ${n.status === 'Done' ? 'selected' : ''}>✅ រួចរាល់</option>
+                </select>
+              </div>
+            </div>`;
+        }).join('');
+      });
+
+      // Render Compact List View
+      const listEl = document.getElementById('listViewContainer');
+      if (list.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">មិនមានការងារទេ។ ចុច «+ ការងារថ្មី» ដើម្បីបង្កើត!</div>`;
+      } else {
+        listEl.innerHTML = list.map(n => {
+          const isDone = n.status === 'Done';
+          const catColor = n.category === 'បន្ទាន់' ? 'bg-rose-100 text-rose-700' : (n.category === 'ផ្ទាល់ខ្លួន' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700');
+          return `
+            <div class="p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 hover:bg-slate-50 transition">
+              <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                <input type="checkbox" ${isDone ? 'checked' : ''} onchange="handleChangeStage('${n.id}', this.checked ? 'Done' : 'To Do')" class="w-4 h-4 rounded text-indigo-600 cursor-pointer shrink-0">
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs sm:text-sm truncate ${isDone ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${n.title}</div>
+                  <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                    <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium ${catColor}">${n.category}</span>
+                    ${getDueBadgeHtml(n.dueDate, isDone)}
+                    ${n.time ? `<span class="text-[10px] text-slate-500">⏰ ${n.time}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <select onchange="handleChangeStage('${n.id}', this.value)" class="text-[11px] bg-slate-100 rounded-lg px-2 py-1 text-slate-700 outline-none">
+                  <option value="To Do" ${n.status === 'To Do' ? 'selected' : ''}>📌 ត្រូវធ្វើ</option>
+                  <option value="In Progress" ${n.status === 'In Progress' ? 'selected' : ''}>⚡ កំពុងធ្វើ</option>
+                  <option value="Review" ${n.status === 'Review' ? 'selected' : ''}>👀 ត្រួតពិនិត្យ</option>
+                  <option value="Done" ${n.status === 'Done' ? 'selected' : ''}>✅ រួចរាល់</option>
+                </select>
+                <button onclick="openEditNoteModal('${n.id}')" class="text-slate-400 hover:text-indigo-600 text-xs p-1">✏️</button>
+                <button onclick="handleDeleteNote('${n.id}')" class="text-slate-400 hover:text-rose-500 text-xs p-1">✕</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    // UNIFIED ADD / EDIT TASK MODAL
+    function openAddNoteModal() {
+      document.getElementById('taskModalTitle').textContent = '+ បន្ថែមការងារថ្មី';
+      document.getElementById('mNoteId').value = '';
+      document.getElementById('mNoteTitle').value = '';
+      document.getElementById('mNoteDesc').value = '';
+      document.getElementById('mNoteStatus').value = 'To Do';
+      document.getElementById('mNoteCategory').value = 'ការងារ';
+      document.getElementById('mNoteDueDate').value = '';
+      document.getElementById('mNoteTime').value = '';
+      document.getElementById('taskModal').classList.remove('hidden');
+      document.getElementById('mNoteTitle').focus();
+    }
+
+    function openEditNoteModal(id) {
+      const n = state.notes.find(x => x.id === id);
+      if (!n) return;
+      document.getElementById('taskModalTitle').textContent = '✏️ កែសម្រួលការងារ';
+      document.getElementById('mNoteId').value = n.id;
+      document.getElementById('mNoteTitle').value = n.title;
+      document.getElementById('mNoteDesc').value = n.description || '';
+      document.getElementById('mNoteStatus').value = n.status || 'To Do';
+      document.getElementById('mNoteCategory').value = n.category;
+      document.getElementById('mNoteDueDate').value = n.dueDate || '';
+      document.getElementById('mNoteTime').value = n.time || '';
+      document.getElementById('taskModal').classList.remove('hidden');
+    }
+
+    function closeTaskModal() { document.getElementById('taskModal').classList.add('hidden'); }
+
+    async function handleSaveTask(e) {
+      e.preventDefault();
+      const id = document.getElementById('mNoteId').value;
+      const title = document.getElementById('mNoteTitle').value.trim();
+      const description = document.getElementById('mNoteDesc').value.trim();
+      const status = document.getElementById('mNoteStatus').value;
+      const category = document.getElementById('mNoteCategory').value;
+      const dueDate = document.getElementById('mNoteDueDate').value || '';
+      const time = document.getElementById('mNoteTime').value || '';
+      if (!title) return;
+
+      closeTaskModal();
+
+      if (id) {
+        const n = state.notes.find(x => x.id === id);
+        if (n) Object.assign(n, { title, description, status, category, dueDate, time });
+        saveLocalCache(); renderNotionBoard(); renderCalendar();
+        showToast('បានរក្សាទុកការកែសម្រួល!', 'success');
+        apiCall('updateNote', { note: { id, title, description, status, category, dueDate, time } });
+      } else {
+        const tempId = 'temp_' + Date.now();
+        const newNote = { id: tempId, date: state.selectedDate, title, description, status, category, dueDate, time };
+        state.notes.push(newNote);
+        saveLocalCache(); renderNotionBoard(); renderCalendar();
+        showToast('បានបន្ថែមការងារថ្មី!', 'success');
+        const res = await apiCall('addNote', { note: newNote });
+        if (res.success) {
+          const idx = state.notes.findIndex(x => x.id === tempId);
+          if (idx !== -1) state.notes[idx] = res.note;
+          saveLocalCache(); renderNotionBoard();
+        }
+      }
+    }
+
+    function handleChangeStage(id, newStatus) {
+      const note = state.notes.find(n => n.id === id);
+      if (note && note.status !== newStatus) {
+        note.status = newStatus;
+        saveLocalCache(); renderNotionBoard(); renderCalendar();
+        showToast(`បានប្តូរទៅ "${newStatus}"`, 'info');
+        apiCall('toggleNoteStatus', { id, newStatus });
+      }
+    }
+
+    function handleRollover() {
+      const todayStr = formatDateISO(new Date());
+      let moved = 0;
+      state.notes.forEach(n => { if (n.status !== 'Done' && n.date < todayStr) { n.date = todayStr; moved++; } });
+      if (moved === 0) { showToast('មិនមានការងារចាស់ដែលមិនទាន់ធ្វើទេ!', 'info'); return; }
+      saveLocalCache(); state.selectedDate = todayStr;
+      renderCalendar(); updateSelectedDateUI(); renderNotionBoard();
+      apiCall('rolloverPendingNotes', { todayStr });
+      showToast(`បានរុញការងារចាស់ ${moved} មកថ្ងៃនេះរួចរាល់!`, 'success');
+    }
+
+    function handleDeleteNote(id) {
+      state.notes = state.notes.filter(n => n.id !== id);
+      saveLocalCache(); renderNotionBoard(); renderCalendar();
+      showToast('បានលុបការងារចេញ!', 'info');
+      apiCall('deleteNote', { id });
+    }
+
+    // CALENDAR, LUNAR & HOLIDAYS
+    function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    function getHolidayName(dateISO) { return KH_VARIABLE_HOLIDAYS[dateISO] || KH_FIXED_HOLIDAYS[dateISO.slice(5)] || ''; }
+
+    function getKhmerLunarInfo(year, month, day) {
+      let age = ((Date.UTC(year, month, day, 12) - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % 29.53058867;
+      if (age < 0) age += 29.53058867;
+      const lunarDay = Math.floor(age);
+      let label = '', isSila = false, icon = '';
+      if (lunarDay === 0) { label = '១៥ រោច'; isSila = true; icon = '🌑'; }
+      else if (lunarDay <= 14) { label = `${lunarDay} កើត`; if (lunarDay === 8) { isSila = true; icon = '🌗'; } if (lunarDay === 14) { label = '១៥ កើត'; isSila = true; icon = '🌕'; } }
+      else { const r = lunarDay - 14; label = `${r} រោច`; if (r === 8) { isSila = true; icon = '🌗'; } }
+      return { label, isSila, icon };
+    }
+
+    function shiftDate(days) {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + days);
+      state.currentMonth = new Date(dt.getFullYear(), dt.getMonth(), 1);
+      selectDate(formatDateISO(dt));
+    }
+    function goToday() { state.currentMonth = new Date(); selectDate(formatDateISO(new Date())); }
+    function changeMonth(delta) { state.currentMonth.setMonth(state.currentMonth.getMonth() + delta); renderCalendar(); }
+    function selectDate(dateISO) {
+      stopSpeaking(); state.selectedDate = dateISO;
+      renderCalendar(); updateSelectedDateUI(); renderNotionBoard(); renderCalendarDayDetails();
+      if (state.profile.dob) loadCurrentHoroscope(false);
+    }
+    function updateSelectedDateUI() {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const lunar = getKhmerLunarInfo(y, m - 1, d);
+      document.getElementById('selectedDateLabel').textContent = `ថ្ងៃទី ${d} ${KHMER_MONTHS[m - 1]} ${y} • ${lunar.label} ${lunar.icon}`;
+    }
+
+    function renderCalendar() {
+      const year = state.currentMonth.getFullYear(), month = state.currentMonth.getMonth();
+      document.getElementById('calendarMonthTitle').textContent = `ខែ${KHMER_MONTHS[month]} ឆ្នាំ ${year}`;
+      const firstDay = new Date(year, month, 1).getDay(), daysInMonth = new Date(year, month + 1, 0).getDate(), todayISO = formatDateISO(new Date());
+      let html = '';
+      for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayNotes = state.notes.filter(n => n.date === dateISO || n.dueDate === dateISO);
+        const lunar = getKhmerLunarInfo(year, month, d), holiday = getHolidayName(dateISO), isSunday = new Date(year, month, d).getDay() === 0;
+        const isSelected = dateISO === state.selectedDate, isToday = dateISO === todayISO;
+        let textColor = (holiday || isSunday) && !isSelected ? 'text-rose-600 font-semibold' : '';
+        let dotHtml = (holiday ? `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>` : '') + (dayNotes.length > 0 ? `<span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>` : '');
+        html += `
+          <button onclick="selectDate('${dateISO}')" class="calendar-day ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''} rounded-xl py-1.5 px-0.5 flex flex-col items-center justify-center relative border border-transparent hover:border-indigo-200">
+            ${lunar.icon ? `<span class="absolute top-0.5 right-0.5 text-[8px] leading-none">${lunar.icon}</span>` : ''}
+            <span class="text-xs sm:text-sm leading-tight ${textColor}">${d}</span>
+            <span class="text-[8px] sm:text-[9px] leading-tight mt-0.5 ${isSelected ? 'text-indigo-100' : 'text-slate-400'}">${lunar.label}</span>
+            <div class="flex items-center gap-0.5 h-1.5 mt-0.5">${dotHtml}</div>
+          </button>`;
+      }
+      document.getElementById('calendarGrid').innerHTML = html;
+      renderCalendarDayDetails();
+    }
+
+    function renderCalendarDayDetails() {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const weekday = KHMER_WEEKDAYS[new Date(y, m - 1, d).getDay()], lunar = getKhmerLunarInfo(y, m - 1, d), holiday = getHolidayName(state.selectedDate);
+      document.getElementById('calDetailDate').textContent = `ថ្ងៃ${weekday} ទី ${d} ខែ${KHMER_MONTHS[m - 1]} ឆ្នាំ ${y}`;
+      document.getElementById('calDetailLunar').textContent = `ចន្ទគតិ៖ ថ្ងៃ ${lunar.label} ${lunar.isSila ? '• ' + lunar.icon + ' ថ្ងៃសីល' : ''}`;
+      const holEl = document.getElementById('calDetailHoliday');
+      if (holiday) { holEl.innerHTML = `<span>🎉</span> <span>ថ្ងៃឈប់សម្រាក / បុណ្យជាតិ៖ ${holiday}</span>`; holEl.classList.remove('hidden'); } else { holEl.classList.add('hidden'); }
+      const dayTasks = state.notes.filter(n => n.date === state.selectedDate || n.dueDate === state.selectedDate);
+      document.getElementById('calDetailEvents').innerHTML = dayTasks.length === 0 ? `<div class="text-slate-400 italic py-1">មិនមានការងារកត់ត្រាទេ។</div>` :
+        dayTasks.map(n => `<div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="${n.status === 'Done' ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${n.time ? '⏰ ' + n.time + ' • ' : ''}${n.title}</span><span class="text-[10px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${n.status}</span></div>`).join('');
+    }
+
+    // PROFILE, ASTROLOGY & AUDIO
+    function computeAstrology(dobStr, gender) {
+      if (!dobStr) return null;
+      const [y, m, d] = dobStr.split('-').map(Number);
+      const animals = ['វក (ស្វា)', 'រកា (មាន់)', 'ច (ឆ្កែ)', 'កុរ (ជ្រូក)', 'ជូត (កណ្តុរ)', 'ឆ្លូវ (គោ)', 'ខាល (ខ្លា)', 'ថោះ (ទន្សាយ)', 'រោង (នាគ)', 'ម្សាញ់ (ពស់)', 'មមី (សេះ)', 'មមែ (ពពែ)'];
+      const elements = ['ធាតុលោហៈ', 'ធាតុលោហៈ', 'ធាតុទឹក', 'ធាតុទឹក', 'ធាតុឈើ', 'ធាតុឈើ', 'ធាតុភ្លើង', 'ធាតុភ្លើង', 'ធាតុដី', 'ធាតុដី'];
+      const md = m * 100 + d;
+      let westernZodiac = 'មករ (Capricorn)';
+      if (md >= 120 && md <= 218) westernZodiac = 'កុម្ភ (Aquarius)';
+      else if (md >= 219 && md <= 320) westernZodiac = 'មីន (Pisces)';
+      else if (md >= 321 && md <= 419) westernZodiac = 'មេស (Aries)';
+      else if (md >= 420 && md <= 520) westernZodiac = 'ឧសភ (Taurus)';
+      else if (md >= 521 && md <= 620) westernZodiac = 'មិថុន (Gemini)';
+      else if (md >= 621 && md <= 722) westernZodiac = 'កក្កដ (Cancer)';
+      else if (md >= 723 && md <= 822) westernZodiac = 'សីហ (Leo)';
+      else if (md >= 823 && md <= 922) westernZodiac = 'កញ្ញា (Virgo)';
+      else if (md >= 923 && md <= 1022) westernZodiac = 'តុលា (Libra)';
+      else if (md >= 1023 && md <= 1121) westernZodiac = 'វិច្ឆិកា (Scorpio)';
+      else if (md >= 1122 && md <= 1221) westernZodiac = 'ធ្នូ (Sagittarius)';
+      let sum = String(y).slice(-2).split('').reduce((a, b) => a + Number(b), 0);
+      while (sum > 9) sum = String(sum).split('').reduce((a, b) => a + Number(b), 0);
+      let kua = (gender === 'ប្រុស') ? (y < 2000 ? 10 - sum : 9 - sum) : (y < 2000 ? sum + 5 : sum + 6);
+      while (kua > 9) kua = String(kua).split('').reduce((a, b) => a + Number(b), 0);
+      if (kua === 0) kua = 9;
+      if (kua === 5) kua = (gender === 'ប្រុស') ? 2 : 8;
+      return { chineseZodiac: animals[y % 12], element: elements[y % 10], westernZodiac, kuaNumber: `លេខ ${kua} (${[1,3,4,9].includes(kua) ? 'ទិសខាងកើត' : 'ទិសខាងលិច'})` };
+    }
+
+    function updateProfileUI() {
+      const astro = computeAstrology(state.profile.dob, state.profile.gender);
+      if (!astro) return;
+      document.getElementById('headerProfileText').textContent = `${state.profile.name} • ឆ្នាំ${astro.chineseZodiac}`;
+      document.getElementById('astroSummaryCard').classList.remove('hidden');
+      document.getElementById('badgeChinese').textContent = `${astro.chineseZodiac} (${astro.element})`;
+      document.getElementById('badgeWestern').textContent = astro.westernZodiac;
+      document.getElementById('badgeKua').textContent = astro.kuaNumber;
+      document.getElementById('btnLock').classList.toggle('hidden', !(state.profile.pin && state.profile.pin.length === 4));
+    }
+
+    function verifyPin(e) {
+      e.preventDefault();
+      if (document.getElementById('pinInput').value.trim() === state.profile.pin) {
+        sessionStorage.setItem('app_unlocked', 'true');
+        document.getElementById('pinOverlay').classList.add('hidden');
+        document.getElementById('pinError').classList.add('hidden');
+        document.getElementById('pinInput').value = '';
+      } else { document.getElementById('pinError').classList.remove('hidden'); document.getElementById('pinInput').value = ''; }
+    }
+    function lockApp() { sessionStorage.removeItem('app_unlocked'); document.getElementById('pinOverlay').classList.remove('hidden'); document.getElementById('pinInput').focus(); }
+
+    function stopSpeaking() {
+      isSpeaking = false;
+      if (audioPlayer) { audioPlayer.pause(); audioPlayer = null; }
+      const btn = document.getElementById('btnSpeak');
+      if (btn) { btn.innerHTML = '<span>🔊 ស្តាប់</span>'; btn.classList.remove('bg-rose-600', 'hover:bg-rose-700'); btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700'); }
+    }
+
+    async function toggleSpeakHoroscope() {
+      if (isSpeaking) { stopSpeaking(); return; }
+      if (!state.currentSpokenText) return;
+      const btn = document.getElementById('btnSpeak');
+      btn.innerHTML = '<span>⏳...</span>';
+      isSpeaking = true;
+
+      try {
+        const res = await apiCall('getKhmerAudioChunks', { text: state.currentSpokenText });
+        if (!isSpeaking) return;
+        const audioList = res.audioList || [];
+        if (audioList.length === 0) { showToast('មិនអាចបង្កើតសំឡេងបានទេ។', 'error'); stopSpeaking(); return; }
+        btn.innerHTML = '<span>⏹️ ឈប់</span>';
+        btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+        btn.classList.add('bg-rose-600', 'hover:bg-rose-700');
+
+        let idx = 0;
+        function playNext() {
+          if (!isSpeaking || idx >= audioList.length) { stopSpeaking(); return; }
+          audioPlayer = new Audio(audioList[idx]);
+          audioPlayer.onended = () => { idx++; playNext(); };
+          audioPlayer.onerror = () => { idx++; playNext(); };
+          audioPlayer.play().catch(() => stopSpeaking());
+        }
+        playNext();
+      } catch (err) { showToast('មានបញ្ហាភ្ជាប់សំឡេង!', 'error'); stopSpeaking(); }
+    }
+
+    function openProfileModal() {
+      document.getElementById('pName').value = state.profile.name || '';
+      document.getElementById('pOccupation').value = state.profile.occupation || '';
+      document.getElementById('pDob').value = state.profile.dob || '';
+      document.getElementById('pGender').value = state.profile.gender || 'ប្រុស';
+      document.getElementById('pPin').value = state.profile.pin || '';
+      document.getElementById('profileModal').classList.remove('hidden');
+    }
+    function closeProfileModal() { document.getElementById('profileModal').classList.add('hidden'); }
+    function handleSaveProfile(e) {
+      e.preventDefault();
+      state.profile = {
+        name: document.getElementById('pName').value.trim(),
+        occupation: document.getElementById('pOccupation').value.trim(),
+        dob: document.getElementById('pDob').value,
+        gender: document.getElementById('pGender').value,
+        pin: document.getElementById('pPin').value.trim()
+      };
+      if (state.profile.pin.length === 4) sessionStorage.setItem('app_unlocked', 'true');
+      saveLocalCache(); updateProfileUI(); closeProfileModal();
+      showToast('បានរក្សាទុក Profile រួចរាល់!', 'success');
+      apiCall('saveProfile', { profile: state.profile });
+      loadCurrentHoroscope(true);
+    }
+  </script>
+</body>
+</html>
