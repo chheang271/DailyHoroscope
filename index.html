@@ -44,10 +44,10 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="min-h-screen pb-20 md:pb-10">
+<body class="min-h-screen pb-24 md:pb-12">
 
   <!-- Toast Notification Container -->
-  <div id="toastContainer" class="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 pointer-events-none items-center md:items-end"></div>
+  <div id="toastContainer" class="fixed bottom-36 md:bottom-20 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 pointer-events-none items-center md:items-end"></div>
 
   <!-- PIN Lock Overlay -->
   <div id="pinOverlay" class="fixed inset-0 bg-slate-900/95 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
@@ -87,6 +87,7 @@
       </nav>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnSync" onclick="syncAllData(true)" class="p-2 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition active:scale-95" title="Sync ទិន្នន័យ">🔄</button>
         <button id="btnLock" onclick="lockApp()" class="hidden p-2 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition" title="ចាក់សោ">🔒</button>
         <button onclick="openProfileModal()" class="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition active:scale-95">
           ⚙️ Profile
@@ -417,6 +418,9 @@
 
   </main>
 
+  <!-- Floating Quick Add Task Button -->
+  <button onclick="openAddNoteModal()" class="fixed bottom-20 md:bottom-6 right-4 z-40 w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-2xl font-bold shadow-lg shadow-indigo-500/30 flex items-center justify-center transition active:scale-95" title="បន្ថែមការងារថ្មី">+</button>
+
   <!-- MOBILE BOTTOM NAVIGATION -->
   <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2">
     <div class="grid grid-cols-3 h-16 max-w-md mx-auto">
@@ -530,6 +534,11 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbwAo5oF4B2HjC6fCNqbGtK2lJQzh4On5EZOiZXJ9cLULpnxpjh-Rrm23erRcwHOLJ7i/exec';
     const API_SECRET = 'Limchheang2';
 
+    // ចុះឈ្មោះ Service Worker (Offline Mode)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
     async function apiCall(action, payload = {}) {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -609,6 +618,51 @@
       } catch (e) { return false; }
     }
 
+    async function syncAllData(isManual = true) {
+      const syncBtn = document.getElementById('btnSync');
+      if (syncBtn) syncBtn.classList.add('animate-spin');
+      try {
+        const res = await apiCall('getInitialData');
+        if (!res.success) { showToast(res.error || 'មិនអាចភ្ជាប់ API បានទេ', 'error'); return; }
+
+        state.profile = res.profile || {};
+        state.notes = res.notes || [];
+        saveLocalCache();
+
+        if (state.profile.pin && state.profile.pin.length === 4) {
+          document.getElementById('btnLock').classList.remove('hidden');
+          if (sessionStorage.getItem('app_unlocked') !== 'true') document.getElementById('pinOverlay').classList.remove('hidden');
+        }
+
+        updateProfileUI();
+        renderCalendar();
+        renderNotionBoard();
+
+        // បើ Server ផ្ញើរាសីថ្ងៃនេះមកជាមួយស្រាប់ យកមកបង្ហាញភ្លាម (កាត់បន្ថយការហៅ API ២ ដង)
+        if (res.todayHoroscope && state.profile.dob) {
+          const localKey = `${H_CACHE_PREFIX}daily_${res.todayStr}_${state.profile.dob}`;
+          localStorage.setItem(localKey, JSON.stringify(res.todayHoroscope));
+          if (state.selectedDate === res.todayStr && state.horoscopePeriod === 'daily') {
+            renderDailyData(res.todayHoroscope);
+          }
+        }
+
+        if (!state.profile.dob) {
+          document.getElementById('horoscopeLoading').classList.add('hidden');
+          openProfileModal();
+        } else if (!res.todayHoroscope && state.selectedDate === res.todayStr) {
+          loadCurrentHoroscope(false);
+        }
+
+        if (isManual) showToast('Sync ទិន្នន័យរួចរាល់!', 'success');
+      } catch (err) {
+        console.error(err);
+        if (isManual) showToast('ភ្ជាប់ API មិនបាន៖ ' + err.message, 'error');
+      } finally {
+        if (syncBtn) syncBtn.classList.remove('animate-spin');
+      }
+    }
+
     window.onload = async () => {
       const hasCache = loadLocalCache();
       renderCalendar();
@@ -621,31 +675,7 @@
         }
         if (state.profile.dob) loadCurrentHoroscope(false);
       }
-
-      try {
-        const res = await apiCall('getInitialData');
-        if (!res.success) { showToast(res.error || 'មិនអាចភ្ជាប់ API បានទេ', 'error'); return; }
-        state.profile = res.profile || {};
-        state.notes = res.notes || [];
-        saveLocalCache();
-
-        if (state.profile.pin && state.profile.pin.length === 4) {
-          document.getElementById('btnLock').classList.remove('hidden');
-          if (sessionStorage.getItem('app_unlocked') !== 'true') document.getElementById('pinOverlay').classList.remove('hidden');
-        }
-        updateProfileUI();
-        renderCalendar();
-        renderNotionBoard();
-        if (!state.profile.dob) {
-          document.getElementById('horoscopeLoading').classList.add('hidden');
-          openProfileModal();
-        } else if (!hasCache) {
-          loadCurrentHoroscope(false);
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('ភ្ជាប់ API មិនបាន៖ ' + err.message, 'error');
-      }
+      await syncAllData(false);
     };
 
     function switchPage(pageName) {
