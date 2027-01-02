@@ -92,6 +92,7 @@
       </nav>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <span id="syncStatusPill" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-lg bg-slate-100 text-slate-500 transition">✓ បាន Sync</span>
         <button id="btnSync" onclick="syncAllData(true)" class="p-2 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition active:scale-95" title="Sync ទិន្នន័យ">🔄</button>
         <button id="btnLock" onclick="lockApp()" class="hidden p-2 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition" title="ចាក់សោ">🔒</button>
         <button onclick="openProfileModal()" class="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition active:scale-95">
@@ -108,9 +109,12 @@
           <div id="selectedDateLabel" class="font-bold text-indigo-700 text-xs sm:text-sm px-2 text-center"></div>
           <button onclick="shiftDate(1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-slate-600 flex items-center justify-center text-xs transition active:scale-95">▶</button>
         </div>
-        <button onclick="goToday()" class="px-3 py-1 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-slate-700 transition active:scale-95">
-          ថ្ងៃនេះ
-        </button>
+        <div class="flex items-center gap-1.5">
+          <span id="mobileSyncStatus" class="sm:hidden text-[10px] font-medium text-slate-400"></span>
+          <button onclick="goToday()" class="px-3 py-1 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-slate-700 transition active:scale-95">
+            ថ្ងៃនេះ
+          </button>
+        </div>
       </div>
     </div>
   </header>
@@ -318,14 +322,20 @@
           </div>
 
           <div class="flex items-center gap-1.5">
-            <button onclick="openAddNoteModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
-              + ការងារថ្មី
+            <button onclick="openAddNoteModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95" title="ចុចអក្សរ N លើកុំព្យូទ័រ">
+              + ការងារលម្អិត
             </button>
             <button onclick="handleRollover()" class="px-2.5 py-1.5 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl transition active:scale-95" title="រុញការងារចាស់មកថ្ងៃនេះ">
               ↪️
             </button>
           </div>
         </div>
+
+        <!-- Quick Add Bar -->
+        <form onsubmit="handleQuickAddTask(event)" class="flex items-center gap-2">
+          <input id="quickTaskInput" type="text" placeholder="⚡ វាយការងាររហ័ស រួចចុច Enter..." class="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-indigo-50/40 border border-indigo-200/80 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 shrink-0">+ បន្ថែម</button>
+        </form>
 
         <div class="flex flex-wrap items-center gap-2">
           <input id="noteSearch" type="text" oninput="renderNotionBoard()" placeholder="🔍 ស្វែងរកការងារ..." class="flex-1 min-w-[160px] px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -441,7 +451,7 @@
   </main>
 
   <!-- Floating Quick Add Task Button -->
-  <button onclick="openAddNoteModal()" class="fixed bottom-20 md:bottom-6 right-4 z-40 w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-2xl font-bold shadow-lg shadow-indigo-500/30 flex items-center justify-center transition active:scale-95" title="បន្ថែមការងារថ្មី">+</button>
+  <button onclick="openAddNoteModal()" class="fixed bottom-20 md:bottom-6 right-4 z-40 w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-2xl font-bold shadow-lg shadow-indigo-500/30 flex items-center justify-center transition active:scale-95" title="បន្ថែមការងារថ្មី (N)">+</button>
 
   <!-- MOBILE BOTTOM NAVIGATION -->
   <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2">
@@ -561,7 +571,36 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
+    function setSyncStatus(mode, customText = '') {
+      const pill = document.getElementById('syncStatusPill');
+      const mText = document.getElementById('mobileSyncStatus');
+      const styles = {
+        synced: { text: customText || '✓ បាន Sync', cls: 'bg-emerald-50 text-emerald-700' },
+        saving: { text: customText || '☁️ កំពុងរក្សាទុក...', cls: 'bg-indigo-50 text-indigo-700' },
+        syncing: { text: customText || '🔄 កំពុង Sync...', cls: 'bg-indigo-50 text-indigo-700' },
+        offline: { text: customText || '📵 គ្មានអ៊ីនធឺណិត', cls: 'bg-rose-50 text-rose-700' },
+        error: { text: customText || '⚠️ Sync មិនជោគជ័យ', cls: 'bg-amber-50 text-amber-700' }
+      };
+      const cfg = styles[mode] || styles.synced;
+      if (pill) pill.className = `hidden sm:inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-lg transition ${cfg.cls}`;
+      if (pill) pill.textContent = cfg.text;
+      if (mText) mText.textContent = cfg.text;
+    }
+
+    window.addEventListener('offline', () => {
+      setSyncStatus('offline');
+      showToast('អ្នកកំពុងស្ថិតក្នុង Offline Mode', 'error');
+    });
+    window.addEventListener('online', () => {
+      showToast('មានអ៊ីនធឺណិតវិញហើយ! កំពុង Sync...', 'info');
+      syncAllData(false);
+    });
+
     async function apiCall(action, payload = {}) {
+      if (!navigator.onLine) {
+        setSyncStatus('offline');
+        throw new Error('គ្មានអ៊ីនធឺណិត');
+      }
       const res = await fetch(API_URL, {
         method: 'POST',
         redirect: 'follow',
@@ -574,6 +613,23 @@
         return JSON.parse(text);
       } catch (e) {
         throw new Error('Apps Script មិនបានបើកសិទ្ធិ Anyone ទេ');
+      }
+    }
+
+    async function saveToCloud(action, payload) {
+      setSyncStatus('saving');
+      try {
+        const res = await apiCall(action, payload);
+        if (res && res.success) {
+          setSyncStatus('synced');
+          return res;
+        } else {
+          setSyncStatus('error');
+          return res;
+        }
+      } catch (err) {
+        setSyncStatus(navigator.onLine ? 'error' : 'offline');
+        return { success: false, error: err.message };
       }
     }
 
@@ -596,6 +652,7 @@
     };
 
     let audioPlayer = null, isSpeaking = false, draggedNoteId = null;
+    let isSyncingNow = false, lastSyncTime = 0;
     const KHMER_MONTHS = ['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
     const KHMER_WEEKDAYS = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'];
 
@@ -631,6 +688,37 @@
         confetti({ particleCount: 65, spread: 60, origin: { y: 0.7 } });
       }
     }
+
+    // Keyboard Shortcuts (N = New Task, Esc = Close Modals)
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeTaskModal();
+        closeProfileModal();
+        return;
+      }
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.key === 'n' || e.key === 'N') && document.getElementById('pinOverlay').classList.contains('hidden')) {
+        e.preventDefault();
+        openAddNoteModal();
+      }
+    });
+
+    // Auto-Sync when switching back to this tab/app (from phone <-> PC)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        if (Date.now() - lastSyncTime > 15000) {
+          syncAllData(false);
+        }
+      }
+    });
+
+    // Background Auto-Sync every 2 minutes when tab is open
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        syncAllData(false);
+      }
+    }, 120000);
 
     // Swipe Left / Right to change date on Horoscope page
     let touchStartX = 0, touchStartY = 0;
@@ -681,15 +769,29 @@
     }
 
     async function syncAllData(isManual = true) {
+      if (isSyncingNow) return;
+      if (!navigator.onLine) {
+        setSyncStatus('offline');
+        if (isManual) showToast('គ្មានអ៊ីនធឺណិតសម្រាប់ Sync ទេ', 'error');
+        return;
+      }
+      isSyncingNow = true;
+      setSyncStatus('syncing');
       const syncBtn = document.getElementById('btnSync');
       if (syncBtn) syncBtn.classList.add('animate-spin');
       try {
         const res = await apiCall('getInitialData');
-        if (!res.success) { showToast(res.error || 'មិនអាចភ្ជាប់ API បានទេ', 'error'); return; }
+        if (!res.success) {
+          setSyncStatus('error');
+          if (isManual) showToast(res.error || 'មិនអាចភ្ជាប់ API បានទេ', 'error');
+          return;
+        }
 
+        lastSyncTime = Date.now();
         state.profile = res.profile || {};
         state.notes = res.notes || [];
         saveLocalCache();
+        setSyncStatus('synced');
 
         if (state.profile.pin && state.profile.pin.length === 4) {
           document.getElementById('btnLock').classList.remove('hidden');
@@ -711,20 +813,23 @@
         if (!state.profile.dob) {
           document.getElementById('horoscopeLoading').classList.add('hidden');
           openProfileModal();
-        } else if (!res.todayHoroscope && state.selectedDate === res.todayStr) {
+        } else if (!res.todayHoroscope && state.selectedDate === res.todayStr && !state.currentHoroscopeData) {
           loadCurrentHoroscope(false);
         }
 
         if (isManual) showToast('Sync ទិន្នន័យរួចរាល់!', 'success');
       } catch (err) {
         console.error(err);
+        setSyncStatus(navigator.onLine ? 'error' : 'offline');
         if (isManual) showToast('ភ្ជាប់ API មិនបាន៖ ' + err.message, 'error');
       } finally {
+        isSyncingNow = false;
         if (syncBtn) syncBtn.classList.remove('animate-spin');
       }
     }
 
     window.onload = async () => {
+      if (!navigator.onLine) setSyncStatus('offline');
       const hasCache = loadLocalCache();
       renderCalendar();
       updateSelectedDateUI();
@@ -1083,7 +1188,7 @@
 
       const listEl = document.getElementById('listViewContainer');
       if (list.length === 0) {
-        listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">មិនមានការងារទេ។ ចុច «+ ការងារថ្មី» ដើម្បីបង្កើត!</div>`;
+        listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">មិនមានការងារទេ។ វាយក្នុងប្រអប់ខាងលើ ឬចុច «+ ការងារលម្អិត»!</div>`;
       } else {
         listEl.innerHTML = list.map(n => {
           const isDone = n.status === 'Done';
@@ -1113,6 +1218,27 @@
               </div>
             </div>`;
         }).join('');
+      }
+    }
+
+    async function handleQuickAddTask(e) {
+      e.preventDefault();
+      const input = document.getElementById('quickTaskInput');
+      const title = input.value.trim();
+      if (!title) return;
+      input.value = '';
+
+      const tempId = 'temp_' + Date.now();
+      const newNote = { id: tempId, date: state.selectedDate, title, description: '', status: 'To Do', category: 'ការងារ', dueDate: '', time: '' };
+      state.notes.push(newNote);
+      saveLocalCache(); renderNotionBoard(); renderCalendar();
+      showToast('បានបន្ថែមការងាររហ័ស!', 'success');
+
+      const res = await saveToCloud('addNote', { note: newNote });
+      if (res && res.success && res.note) {
+        const idx = state.notes.findIndex(x => x.id === tempId);
+        if (idx !== -1) state.notes[idx] = res.note;
+        saveLocalCache(); renderNotionBoard();
       }
     }
 
@@ -1165,7 +1291,7 @@
         if (!wasDone && status === 'Done') triggerConfetti();
         saveLocalCache(); renderNotionBoard(); renderCalendar();
         showToast('បានរក្សាទុកការកែសម្រួល!', 'success');
-        apiCall('updateNote', { note: { id, title, description, status, category, dueDate, time } });
+        await saveToCloud('updateNote', { note: { id, title, description, status, category, dueDate, time } });
       } else {
         const tempId = 'temp_' + Date.now();
         const newNote = { id: tempId, date: state.selectedDate, title, description, status, category, dueDate, time };
@@ -1173,8 +1299,8 @@
         if (status === 'Done') triggerConfetti();
         saveLocalCache(); renderNotionBoard(); renderCalendar();
         showToast('បានបន្ថែមការងារថ្មី!', 'success');
-        const res = await apiCall('addNote', { note: newNote });
-        if (res.success) {
+        const res = await saveToCloud('addNote', { note: newNote });
+        if (res && res.success && res.note) {
           const idx = state.notes.findIndex(x => x.id === tempId);
           if (idx !== -1) state.notes[idx] = res.note;
           saveLocalCache(); renderNotionBoard();
@@ -1182,7 +1308,7 @@
       }
     }
 
-    function handleChangeStage(id, newStatus) {
+    async function handleChangeStage(id, newStatus) {
       const note = state.notes.find(n => n.id === id);
       if (note && note.status !== newStatus) {
         const wasDone = note.status === 'Done';
@@ -1190,26 +1316,26 @@
         if (!wasDone && newStatus === 'Done') triggerConfetti();
         saveLocalCache(); renderNotionBoard(); renderCalendar();
         showToast(`បានប្តូរទៅ "${newStatus}"`, newStatus === 'Done' ? 'success' : 'info');
-        apiCall('toggleNoteStatus', { id, newStatus });
+        await saveToCloud('toggleNoteStatus', { id, newStatus });
       }
     }
 
-    function handleRollover() {
+    async function handleRollover() {
       const todayStr = formatDateISO(new Date());
       let moved = 0;
       state.notes.forEach(n => { if (n.status !== 'Done' && n.date < todayStr) { n.date = todayStr; moved++; } });
       if (moved === 0) { showToast('មិនមានការងារចាស់ដែលមិនទាន់ធ្វើទេ!', 'info'); return; }
       saveLocalCache(); state.selectedDate = todayStr;
       renderCalendar(); updateSelectedDateUI(); renderNotionBoard();
-      apiCall('rolloverPendingNotes', { todayStr });
       showToast(`បានរុញការងារចាស់ ${moved} មកថ្ងៃនេះរួចរាល់!`, 'success');
+      await saveToCloud('rolloverPendingNotes', { todayStr });
     }
 
-    function handleDeleteNote(id) {
+    async function handleDeleteNote(id) {
       state.notes = state.notes.filter(n => n.id !== id);
       saveLocalCache(); renderNotionBoard(); renderCalendar();
       showToast('បានលុបការងារចេញ!', 'info');
-      apiCall('deleteNote', { id });
+      await saveToCloud('deleteNote', { id });
     }
 
     function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -1375,7 +1501,7 @@
       document.getElementById('profileModal').classList.remove('hidden');
     }
     function closeProfileModal() { document.getElementById('profileModal').classList.add('hidden'); }
-    function handleSaveProfile(e) {
+    async function handleSaveProfile(e) {
       e.preventDefault();
       state.profile = {
         name: document.getElementById('pName').value.trim(),
@@ -1387,7 +1513,7 @@
       if (state.profile.pin.length === 4) sessionStorage.setItem('app_unlocked', 'true');
       saveLocalCache(); updateProfileUI(); closeProfileModal();
       showToast('បានរក្សាទុក Profile រួចរាល់!', 'success');
-      apiCall('saveProfile', { profile: state.profile });
+      await saveToCloud('saveProfile', { profile: state.profile });
       loadCurrentHoroscope(true);
     }
   </script>
