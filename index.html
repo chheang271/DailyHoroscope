@@ -536,8 +536,8 @@
     // =========================================================================
     // កំណត់ API URL និង SECRET KEY របស់អ្នកនៅទីនេះ (ប្តូរតាម Apps Script របស់អ្នក)
     // =========================================================================
-    const API_URL = https://script.google.com/macros/s/AKfycbwAo5oF4B2HjC6fCNqbGtK2lJQzh4On5EZOiZXJ9cLULpnxpjh-Rrm23erRcwHOLJ7i/exec;
-    const API_SECRET = Limchheang2; // ត្រូវដូច APP_SECRET_KEY ក្នុង Script Properties
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwAo5oF4B2HjC6fCNqbGtK2lJQzh4On5EZOiZXJ9cLULpnxpjh-Rrm23erRcwHOLJ7i/exec';
+    const API_SECRET = 'Limchheang2'; // ត្រូវដូច APP_SECRET_KEY ក្នុង Script Properties
 
     async function apiCall(action, payload = {}) {
       const res = await fetch(API_URL, {
