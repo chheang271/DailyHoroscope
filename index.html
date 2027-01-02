@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>រាសីប្រចាំថ្ងៃ & ការងារ</title>
-  <!-- PWA Meta Tags (iPhone & Desktop Installable) -->
+  <!-- PWA Meta Tags -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#4f46e5">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="រាសី & ការងារ">
@@ -194,7 +195,6 @@
               </div>
             </div>
 
-            <!-- Unlucky Hours Strip -->
             <div class="bg-rose-50/70 border border-rose-200 px-3.5 py-2.5 rounded-xl text-xs text-rose-800 flex items-start gap-2">
               <span>⛔</span>
               <div><b>ម៉ោងមិនល្អ / ម៉ោងឆុង៖</b> <span id="hUnluckyHours">-</span></div>
@@ -281,15 +281,13 @@
       </div>
     </section>
 
-    <!-- PAGE 2: NOTION WORK MANAGEMENT (Board View ⇄ List View + Modal Add) -->
+    <!-- PAGE 2: NOTION WORK MANAGEMENT -->
     <section id="page_tasks" class="app-page hidden space-y-4 animate-fade-up">
 
-      <!-- Clean Compact Header Bar -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h2 class="font-bold text-slate-800 text-base">📋 ការងារ</h2>
-            <!-- View Mode Toggle (Board vs List) -->
             <div class="flex items-center bg-slate-100 p-0.5 rounded-lg text-[11px]">
               <button onclick="setTaskViewMode('board')" id="vbtn_board" class="view-btn active px-2.5 py-1 rounded-md text-slate-600 transition">🗂️ Board</button>
               <button onclick="setTaskViewMode('list')" id="vbtn_list" class="view-btn px-2.5 py-1 rounded-md text-slate-600 transition">📃 List</button>
@@ -306,7 +304,6 @@
           </div>
         </div>
 
-        <!-- Search + Scope + Category Filter -->
         <div class="flex flex-wrap items-center gap-2">
           <input id="noteSearch" type="text" oninput="renderNotionBoard()" placeholder="🔍 ស្វែងរកការងារ..." class="flex-1 min-w-[160px] px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <button onclick="toggleTaskScope()" id="btnTaskScope" class="px-2.5 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">📅 ថ្ងៃនេះ</button>
@@ -319,7 +316,6 @@
           </select>
         </div>
 
-        <!-- Progress Bar -->
         <div>
           <div class="flex justify-between text-[11px] mb-1">
             <span class="text-slate-400">វឌ្ឍនភាព</span>
@@ -333,7 +329,6 @@
 
       <!-- BOARD VIEW CONTAINER -->
       <div id="boardViewContainer" class="space-y-3">
-        <!-- Mobile Stage Filter Pills -->
         <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs font-medium">
           <button onclick="setMobileStage('To Do')" id="spill_To Do" class="stage-pill active px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">📌 ត្រូវធ្វើ (<span id="mc_todo">0</span>)</button>
           <button onclick="setMobileStage('In Progress')" id="spill_In Progress" class="stage-pill px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">⚡ កំពុងធ្វើ (<span id="mc_prog">0</span>)</button>
@@ -341,7 +336,6 @@
           <button onclick="setMobileStage('Done')" id="spill_Done" class="stage-pill px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">✅ រួចរាល់ (<span id="mc_done">0</span>)</button>
         </div>
 
-        <!-- 4-Column Kanban Board (Independent Scroll per column) -->
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
           <div id="col_To Do" ondragover="onDragOver(event, this)" ondragleave="onDragLeave(this)" ondrop="onDrop(event, 'To Do', this)" class="notion-col bg-slate-100/70 rounded-2xl p-3 border border-slate-200/80 space-y-2.5 transition">
             <div class="flex items-center justify-between px-1"><span class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> 📌 ត្រូវធ្វើ</span><span id="cnt_todo" class="text-[11px] font-bold bg-white text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">0</span></div>
@@ -442,7 +436,7 @@
     </div>
   </nav>
 
-  <!-- Add / Edit Task Modal (Unified for Clean UI) -->
+  <!-- Add / Edit Task Modal -->
   <div id="taskModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl animate-fade-up">
       <h3 id="taskModalTitle" class="font-bold text-base text-slate-800 mb-3">+ បន្ថែមការងារថ្មី</h3>
@@ -533,19 +527,23 @@
   </div>
 
   <script>
-    // =========================================================================
-    // កំណត់ API URL និង SECRET KEY របស់អ្នកនៅទីនេះ (ប្តូរតាម Apps Script របស់អ្នក)
-    // =========================================================================
     const API_URL = 'https://script.google.com/macros/s/AKfycbwAo5oF4B2HjC6fCNqbGtK2lJQzh4On5EZOiZXJ9cLULpnxpjh-Rrm23erRcwHOLJ7i/exec';
-    const API_SECRET = 'Limchheang2'; // ត្រូវដូច APP_SECRET_KEY ក្នុង Script Properties
+    const API_SECRET = 'Limchheang2';
 
     async function apiCall(action, payload = {}) {
       const res = await fetch(API_URL, {
         method: 'POST',
+        redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action, secret: API_SECRET, ...payload })
       });
-      return await res.json();
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error('Apps Script មិនបានបើកសិទ្ធិ Anyone ទេ');
+      }
     }
 
     const CACHE_KEY = 'kh_pwa_cache_v2';
@@ -560,7 +558,7 @@
       horoscopePeriod: 'daily',
       dailySubTab: 'overview',
       taskScope: 'selectedDate',
-      taskViewMode: 'board', // board | list
+      taskViewMode: 'board',
       mobileStage: 'To Do',
       currentSpokenText: ''
     };
@@ -593,7 +591,7 @@
       el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium animate-fade-up ${colors[type] || colors.info}`;
       el.textContent = msg;
       container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3000);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 4500);
     }
 
     function saveLocalCache() {
@@ -645,7 +643,8 @@
           loadCurrentHoroscope(false);
         }
       } catch (err) {
-        showToast('មានបញ្ហាភ្ជាប់អ៊ីនធឺណិត ឬ API URL!', 'error');
+        console.error(err);
+        showToast('ភ្ជាប់ API មិនបាន៖ ' + err.message, 'error');
       }
     };
 
@@ -806,7 +805,7 @@
           if (!res.success) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast(res.error, 'error'); return; }
           localStorage.setItem(localKey, JSON.stringify(res.data));
           renderDailyData(res.data);
-        } catch (err) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast('មិនអាចទាញរាសីបានទេ!', 'error'); }
+        } catch (err) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast('មិនអាចទាញរាសីបានទេ៖ ' + err.message, 'error'); }
 
       } else {
         let periodKey = '', periodLabel = '';
@@ -827,11 +826,10 @@
           if (!res.success) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast(res.error, 'error'); return; }
           localStorage.setItem(localKey, JSON.stringify(res.data));
           renderPeriodData(res.data, periodLabel);
-        } catch (err) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast('មិនអាចទាញរាសីបានទេ!', 'error'); }
+        } catch (err) { document.getElementById('horoscopeLoading').classList.add('hidden'); showToast('មិនអាចទាញរាសីបានទេ៖ ' + err.message, 'error'); }
       }
     }
 
-    // TASK VIEW MODE (Board ⇄ List)
     function setTaskViewMode(mode) {
       state.taskViewMode = mode;
       document.getElementById('vbtn_board').classList.toggle('active', mode === 'board');
@@ -902,7 +900,6 @@
       document.getElementById('taskProgressText').textContent = `${pct}% (${doneCount}/${total})`;
       document.getElementById('taskProgressBar').style.width = `${pct}%`;
 
-      // Render Board View
       const stages = [
         { key: 'To Do', cntId: 'cnt_todo', mCntId: 'mc_todo' },
         { key: 'In Progress', cntId: 'cnt_prog', mCntId: 'mc_prog' },
@@ -951,7 +948,6 @@
         }).join('');
       });
 
-      // Render Compact List View
       const listEl = document.getElementById('listViewContainer');
       if (list.length === 0) {
         listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">មិនមានការងារទេ។ ចុច «+ ការងារថ្មី» ដើម្បីបង្កើត!</div>`;
@@ -987,7 +983,6 @@
       }
     }
 
-    // UNIFIED ADD / EDIT TASK MODAL
     function openAddNoteModal() {
       document.getElementById('taskModalTitle').textContent = '+ បន្ថែមការងារថ្មី';
       document.getElementById('mNoteId').value = '';
@@ -1079,7 +1074,6 @@
       apiCall('deleteNote', { id });
     }
 
-    // CALENDAR, LUNAR & HOLIDAYS
     function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
     function getHolidayName(dateISO) { return KH_VARIABLE_HOLIDAYS[dateISO] || KH_FIXED_HOLIDAYS[dateISO.slice(5)] || ''; }
 
@@ -1150,7 +1144,6 @@
         dayTasks.map(n => `<div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100"><span class="${n.status === 'Done' ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${n.time ? '⏰ ' + n.time + ' • ' : ''}${n.title}</span><span class="text-[10px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${n.status}</span></div>`).join('');
     }
 
-    // PROFILE, ASTROLOGY & AUDIO
     function computeAstrology(dobStr, gender) {
       if (!dobStr) return null;
       const [y, m, d] = dobStr.split('-').map(Number);
